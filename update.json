@@ -1,5 +1,5 @@
 {
-  "version": "2.63.0",
-  "notes": "Identificación local del Civic por VIN, selección de perfil R18 y 5AT, muestras sincronizadas y calibración del consumo entre llenados. Consulta Ajustes → Tu vehículo.",
-  "sha256": "daca6c1034f8ac98990d07e9acf5b5daf4339c999687f362b159fa9f907df59f"
+  "version": "2.63.1",
+  "notes": "Ocho temas gratuitos en Personalización. Pulso y Brisa muestran datos del Civic. Alba, Glaciar, Órbita, Prisma, Atlas y Viaje ofrecen seis distribuciones horizontales. En Temas premium puedes consultar Mis temas activados y comprobar qué licencias reconoce esta instalación.",
+  "sha256": "dec24eaf4f57b76b43a199a707f49ab78db93cd366aa6d4a1815932481647c9d"
 }

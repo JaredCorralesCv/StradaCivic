@@ -4,6 +4,14 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.63.1
+
+En Ajustes → Personalización → Temas gratis, Pulso muestra RPM y marcha estimada. Brisa combina la imagen del vehículo con consumo instantáneo y promedio. Toca la tarjeta para abrir el monitor o mantén pulsado para cambiar la foto.
+
+Seis diseños adicionales para pantalla horizontal usan los controles de Strada Civic. Alba prioriza los servicios y el clima, Glaciar amplía la foto, Órbita combina instrumentos circulares, Prisma reúne mapa y música en tarjetas, Atlas amplía el reproductor y Viaje permite alternar entre mapa y velocímetro. En vertical se conserva la distribución clásica para estos seis. El modo claro u oscuro sigue la configuración del usuario. Las miniaturas son ilustrativas.
+
+En Temas premium → Mis temas activados puedes comprobar qué temas reconoce esta instalación. Las licencias se siguen validando en la pantalla correspondiente.
+
 ## Novedades de 2.63.0
 
 En **Ajustes → Tu vehículo → Identificación por VIN** se muestra el perfil obtenido de la ECU. En **Rendimiento de gasolina** puedes consultar la fuente del cálculo y calibrar entre llenados. [Guía de identificación y verificación del consumo](VIN-CONSUMO.md).

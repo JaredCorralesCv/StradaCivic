@@ -2083,6 +2083,9 @@ public class Main extends Activity {
         // 720 de ancho. La barra de botones normal se vuelve compacta para que el mapa tenga espacio. Las verticales de
         // siempre (768×1024 = 960, 1080×1920 = 1280) no cambian.
         shortVertical = vertical && H / (W / 720f) < 900;
+        int civicId = prefs.getInt("civic_face",0);
+        boolean civicWide = !vertical && !premium && civicId>=3 && civicId<CivicLayout.NAMES.length;
+        if (civicWide) { sideDock=false; compactDock=true; noDock=false; }
         if (shortVertical && !noDock) compactDock = true;
         float dw = 1024 + (sideDock ? RAIL + 8 : 0), dh = sideDock ? 460 : 600;
         s = Math.min(W / dw, H / dh);
@@ -2124,7 +2127,7 @@ public class Main extends Activity {
         blp.gravity = Gravity.CENTER;
         root.addView(board, blp);
 
-        if (!sideDock && !noDock && !premium) {
+        if (!sideDock && !noDock && !premium && !civicWide) {
             // franja del dock a todo el ancho (aunque la pantalla no sea 1024x600)
             View dockBg = new View(this);
             dockBg.setBackgroundColor(DOCK);
@@ -2155,7 +2158,13 @@ public class Main extends Activity {
         arClear();
         hlClear();
         if (liveMap != null) { liveMap.clearHoleFocus(); liveMap.clearBottomBlock(); }
+        civicFaceView = null;
+        civicBoard=0;
+        civicTime=civicDate=civicWx=civicForecast=civicService=civicCenter=null;
+        civicTrip=null;
+        civicProgress=civicSpeedBar=null;
         if (premium) buildPremium();
+        else if (civicWide) buildCivicBoard(civicId);
         else {
             buildTop();
             buildCarCard();
@@ -2622,9 +2631,285 @@ public class Main extends Activity {
         catch (Throwable e) { fallback.run(); }
     }
 
+    private boolean civicMapMode;
+    private TextView civicTime, civicDate, civicWx, civicForecast, civicService, civicCenter;
+    private TextView[] civicTrip;
+    private android.widget.ProgressBar civicProgress, civicSpeedBar;
+    private int civicBoard;
+    private static final String[] CIVIC_KEYS = {"km", "moving", "mean", "avg"};
+    private static final String[] CIVIC_LABELS = {"Recorrido", "En marcha", "Promedio", "Rendimiento"};
+
+    private TextView civicLabel(FrameLayout parent, String text, float size, int color,
+                                float x, float y, float w, float h) {
+        TextView label = tv(text, size, color, true);
+        label.setGravity(Gravity.CENTER);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        place(parent,label,x,y,w,h);
+        return label;
+    }
+
+    private void civicRefresh() {
+        if (civicBoard == 0) return;
+        if (civicTime != null) {
+            civicTime.setText(timeTv.getText());
+            civicDate.setText(dateTv.getText());
+        }
+        if (civicWx != null) {
+            Weather.Now n = prefs.getBoolean("weather_on", true) ? weatherNow : null;
+            civicWx.setText(n == null ? "Clima" : deg(n.temp) + "  " + I18n.t(Weather.describe(n.code)));
+            StringBuilder forecast = new StringBuilder();
+            if (n == null) forecast.append("Configurar clima");
+            else {
+                if (n.city != null) forecast.append(n.city);
+                if (civicBoard == 3 && !n.hours.isEmpty()) {
+                    forecast.append("\n\n");
+                    for (int i=0; i < Math.min(4,n.hours.size()); i++) {
+                        Weather.Hour hour = n.hours.get(i);
+                        forecast.append(hour.hour).append("h ").append(deg(hour.temp)).append("   ");
+                    }
+                }
+            }
+            civicForecast.setText(forecast);
+        }
+        civicTelemetry();
+        if (civicService!=null) civicMaintenance();
+    }
+
+    private long civicTelemetryAt;
+    private void civicTelemetry() {
+        civicTelemetryAt=android.os.SystemClock.elapsedRealtime();
+        if (civicTrip != null) for (int i=0; i<4; i++)
+            civicTrip[i].setText(Obd.tripValue(this,CIVIC_KEYS[i]) + "\n" + CIVIC_LABELS[i]);
+        if (civicCenter != null) civicCenter.setText("C I V I C\n" + ObdBar.value("rpm") + " RPM\nMarcha est.  " + ObdBar.value("gear"));
+    }
+
+    private void civicMaintenance() {
+        if (civicService != null) {
+            List<org.json.JSONObject> tasks = maint();
+            java.util.Collections.sort(tasks, (a,b) -> Double.compare(taskFrac(a), taskFrac(b)));
+            ArrayList<String> rows = new ArrayList<>();
+            if (oilOn()) rows.add("Aceite   ·   " + Math.round(toUnit(oilNextKm()-odoKm())) + " " + unit());
+            for (org.json.JSONObject task : tasks) rows.add(taskName(task) + "   ·   " + taskLeftText(task));
+            if (rows.isEmpty()) rows.add("Configurar servicios");
+            StringBuilder text = new StringBuilder();
+            for (int i=0; i<Math.min(civicService.getMaxLines(),rows.size()); i++) {
+                if (i>0) text.append("\n");
+                text.append(rows.get(i));
+            }
+            civicService.setText(text);
+        }
+    }
+
+    private void civicMusic(FrameLayout panel, float w, float h) {
+        tallPlayer = false;
+        boolean tall = h>240, thin = h<120;
+        float a = tall ? Math.min(w-38,h-172) : thin ? h-14 : Math.min(w*.31f,h-28);
+        playerArt = new PlayerArt(this,s,asset("ic/music_note.png"));
+        if (civicBoard==5) playerArt.setDisc(INNER,CivicLayout.ACCENT[5]);
+        else playerArt.setSquare(MUTED,INNER);
+        place(panel,playerArt,tall?(w-a)/2:10,tall?12:(h-a)/2,a,a);
+        float x=tall?12:a+20, tw=w-x-(thin?172:12), y=tall?a+16:thin?(h-50)/2:12;
+        trackTv=civicLabel(panel,"",17,TEXT,x,y,tw,26);
+        artistTv=civicLabel(panel,"",13,SOFT,x,y+26,tw,22);
+        timePosTv = new TextView(this);
+        sourceTv = new TextView(this);
+        if (h>=175) place(panel,timePosTv,x,y+48,tw,20);
+        timePosTv.setTextColor(MUTED);
+        timePosTv.setGravity(Gravity.CENTER);
+        timePosTv.setTextSize(TypedValue.COMPLEX_UNIT_PX,12*s);
+        civicProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        civicProgress.setMax(1000);
+        place(panel,civicProgress,x,thin?h-12:h-76,tw,10);
+        float mid=thin?w-86:x+tw/2, cy=thin?h/2:h-35;
+        String[] symbols={"skip_previous","play_arrow","skip_next"};
+        int[] keys={KeyEvent.KEYCODE_MEDIA_PREVIOUS,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,KeyEvent.KEYCODE_MEDIA_NEXT};
+        for(int i=0;i<3;i++){
+            int b=i==1?54:44;
+            View control=circleIcon(symbols[i],b,26,i==1?RED:BTN);
+            if(i==1) playIc=(ImageView)((FrameLayout)control).getChildAt(0);
+            place(panel,control,mid+(i-1)*55-b/2f,cy-b/2f,b,b);
+            control.setOnClickListener(mediaClick(keys[i]));
+        }
+        panel.setOnClickListener(v -> openMusicApp());
+        panel.setOnLongClickListener(v -> { showPlayerDiag(); return true; });
+        renderTrack();
+    }
+
+    private void civicDock(FrameLayout f,float w,float h) {
+        boolean rail=h>w;
+        float step=(rail?h:w)/dockCount;
+        for (int i=0;i<dockCount;i++) {
+            final int slot=i;
+            String target=dockTarget(i);
+            String action=target.startsWith("fn:")?target.substring(3):dockDefault(i);
+            FrameLayout item=new FrameLayout(this);
+            float iw=rail?w:step, ih=rail?step:h;
+            place(f,item,rail?0:i*step,rail?i*step:0,iw,ih);
+            boolean label=dockLabels && ih>=66 && iw>=72;
+            float size=Math.min(26,Math.min(iw,ih)*.52f);
+            ImageView glyph=icon(dockFn(action)[2],size);
+            if(target.startsWith("app:")){
+                Drawable app=appIcon(target.substring(4));
+                if(app!=null){ glyph.clearColorFilter(); glyph.setImageDrawable(app); }
+            }
+            if(civicBoard==7){
+                int[] colors={0xff11955b,0xffcf710e,0xff256adc,0xffc93470,0xff2171ce,0xff008e91};
+                glyph.setBackground(round(colors[i%6],24));
+                int pad=(int)(9*s);
+                glyph.setPadding(pad,pad,pad,pad);
+                glyph.setColorFilter(Color.WHITE);
+                size=Math.min(44,ih-4);
+            }
+            place(item,glyph,(iw-size)/2,(ih-size)/2-(label?9:0),size,size);
+            if(label) civicLabel(item,dockName(i),11,SOFT,2,ih/2+7,iw-4,20);
+            item.setContentDescription(dockName(i));
+            item.setOnClickListener(v -> runDock(slot));
+            item.setOnLongClickListener(v -> { dockMenu(slot,null); return true; });
+        }
+    }
+
+    private void buildCivicBoard(int id) {
+        civicBoard=id;
+        board.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+            new int[]{BG, LIGHT ? 0xffe1edf6 : id==8?0xff42618a:CARD}));
+        buildTop();
+        if (id==6 || id==8) {
+            timeTv.setVisibility(View.GONE);
+            dateTv.setVisibility(View.GONE);
+        }
+        carCard=null;
+        carTv=chipTv=null;
+        speedTv=new TextView(this);
+        gpsTv=new TextView(this);
+        gpsDot=new View(this);
+        carGauge=null;
+        oilValTv=null; oilBar=null; oilBarBg=null; oilLblTv=null; oilIc=null;
+        showMap=id!=8 || civicMapMode || Nav.active!=null;
+        if(!showMap) buildAaCard();
+        CivicLayout layout=new CivicLayout(id,ex,showMap);
+        for(CivicLayout.Tile tile:layout.tiles){
+            float x=tile.x,y=tile.y,w=tile.w,h=tile.h;
+            if(tile.type==CivicLayout.MAP){
+                mapX=x; mapY=y; mapW=w; mapH=h;
+                buildAaCard();
+                if(id==5 && liveMap!=null) liveMap.setAttributionCentered(w*.5f*s,54*s,184*s);
+                continue;
+            }
+            FrameLayout f=card(x,y,w,h,CARD);
+            if(id==5 || id==6 || id==8){
+                GradientDrawable bg=round(CARD, id==5 && tile.type==CivicLayout.DIAL?163:24);
+                bg.setStroke(Math.max(1,(int)(2*s)),id==5?0xbaff3814:0x48ffffff);
+                f.setBackground(bg);
+            }
+            switch(tile.type){
+                case CivicLayout.DIAL:
+                    carGauge=new Gauge(this,s);
+                    carGauge.setColors(CivicLayout.ACCENT[id],TEXT,SOFT);
+                    carGauge.setUnit(useMph());
+                    carGauge.setNumber(true);
+                    carGauge.setCompact(true);
+                    place(f,carGauge,10,10,w-20,h-20);
+                    f.setOnClickListener(v -> openVehiclePanel());
+                    break;
+                case CivicLayout.PHOTO:
+                    ImageView vehicle=new ImageView(this);
+                    vehicle.setImageBitmap(CarPhoto.load(this));
+                    vehicle.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    place(f,vehicle,6,6,w-12,h-12);
+                    f.setOnClickListener(v -> photoMenu());
+                    break;
+                case CivicLayout.SPEED:
+                    speedTv=civicLabel(f,"—",id==4?52:32,TEXT,6,0,110,h);
+                    civicLabel(f,useMph()?"mph":"km/h",16,SOFT,112,0,62,h);
+                    gpsTv=civicLabel(f,"",14,SOFT,180,0,w-188,id==4?h:34);
+                    if(id==7){
+                        civicSpeedBar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                        civicSpeedBar.setMax(useMph()?130:210);
+                        place(f,civicSpeedBar,186,34,w-208,18);
+                    }
+                    f.setOnClickListener(v -> openVehiclePanel());
+                    break;
+                case CivicLayout.MUSIC:
+                    civicMusic(f,w,h);
+                    break;
+                case CivicLayout.WEATHER:
+                    civicWx=civicLabel(f,"",id==3?28:18,TEXT,6,6,w-12,h*.46f);
+                    civicForecast=civicLabel(f,"",14,SOFT,6,h*.46f,w-12,h*.54f-4);
+                    civicForecast.setSingleLine(false);
+                    civicForecast.setMaxLines(4);
+                    f.setOnClickListener(v -> {
+                        if(weatherNow==null || !prefs.getBoolean("weather_on",true)) showSettings(C_MAP);
+                        else showWeatherDetail();
+                    });
+                    break;
+                case CivicLayout.SERVICE:
+                    int offset=h>70?40:0;
+                    if(offset!=0) civicLabel(f,"MANTENIMIENTOS",13,SOFT,10,6,w-20,32);
+                    civicService=civicLabel(f,"",16,TEXT,10,offset,w-20,h-offset);
+                    civicService.setSingleLine(false);
+                    civicService.setMaxLines(Math.min(5,(int)((h-offset)/30)));
+                    civicService.setLineSpacing(6*s,1);
+                    f.setOnClickListener(v -> showSettings(C_MAINT));
+                    break;
+                case CivicLayout.DOCK:
+                    civicDock(f,w,h);
+                    break;
+                case CivicLayout.CLOCK:
+                    civicTime=civicLabel(f,"",id==8?36:42,TEXT,6,2,w-12,h*.64f);
+                    civicDate=civicLabel(f,"",16,SOFT,6,h*.63f,w-12,h*.32f);
+                    if(id==8) civicTime.setTypeface(android.graphics.Typeface.MONOSPACE);
+                    break;
+                case CivicLayout.TRIP:
+                    civicTrip=new TextView[4];
+                    for(int i=0;i<4;i++){
+                        civicTrip[i]=civicLabel(f,"",16,TEXT,5+i%2*w/2,5+i/2*h/2,w/2-10,h/2-10);
+                        civicTrip[i].setSingleLine(false);
+                        civicTrip[i].setMaxLines(2);
+                        civicTrip[i].setBackground(round(INNER,18));
+                    }
+                    f.setOnClickListener(v -> obdGo("obd_trip").run());
+                    break;
+                case CivicLayout.CENTER:
+                    civicCenter=civicLabel(f,"",19,TEXT,0,0,w,h);
+                    civicCenter.setSingleLine(false);
+                    civicCenter.setMaxLines(3);
+                    f.setOnClickListener(v -> openVehiclePanel());
+                    break;
+                case CivicLayout.SWITCH:
+                    civicLabel(f,showMap?"Velocímetro":"Mapa",17,TEXT,0,0,w,h);
+                    f.setOnClickListener(v -> {
+                        if(Nav.active!=null){ openNavMenu(); return; }
+                        civicMapMode=!showMap;
+                        rebuild();
+                    });
+                    break;
+            }
+        }
+        setGps(false,0);
+    }
+
+    private CivicFace civicFaceView;
     private void buildCarCard() {
         final FrameLayout card = card(carX, rowY, 300, cardH, CARD);
         carCard = card;
+        int face = prefs.getInt("civic_face", 0);
+        if (showCar && (face == 1 || face == 2)) {
+            // showSpeed también actualiza estos controles cuando hay otros indicadores en el mapa.
+            speedTv = new TextView(this);
+            gpsTv = new TextView(this);
+            gpsDot = new View(this);
+            carTv = chipTv = null;
+            carGauge = null;
+            oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null;
+            civicFaceView = new CivicFace(this, face, false, LIGHT, useMph(), carSpeed,
+                face == 2 ? CarPhoto.load(this) : null);
+            place(card, civicFaceView, 0, 0, 300, cardH - (oilHome ? 44 : 0));
+            civicFaceView.setOnClickListener(v -> openVehiclePanel());
+            civicFaceView.setOnLongClickListener(v -> { photoMenu(); return true; });
+            if (oilHome) buildOilStrip(card, 22, cardH - 38, 256, 32);
+            setGps(false, 0);
+            return;
+        }
         // barra de abajo compacta: la foto crece y la velocidad baja; sin velocidad (carros sin GPS) la foto llena el resto
         // 2.20: velocímetro analógico o mixto: el recuadro de la velocidad crece 70 y la foto se achica lo mismo
         final int speedo = carSpeed ? prefs.getInt("speedo", 0) : 0;
@@ -3817,9 +4102,9 @@ public class Main extends Activity {
             card = crStage;
         }
         // fondo decorativo mientras no hay GPS; encima, el mapa en vivo (Faro: sin dibujo de relleno, el área queda limpia)
-        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : 20 * s), new FrameLayout.LayoutParams(-1, -1));
+        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : civicBoard==5 ? mapW*.5f*s : 20*s), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); if (crT) return; buildAaCardRest(card); startCenterPager(); return; }
-        liveMap = new LiveMapView(this, s, crT ? 0 : 20 * s);
+        liveMap = new LiveMapView(this, s, crT ? 0 : civicBoard==5 && Nav.active==null ? mapW*.5f*s : 20*s);
         liveMap.soft = crT && SDK >= 21;
         card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
         // Aurora: esquinas redondas de verdad sobre el fondo y el mapa un poco translúcido
@@ -13742,7 +14027,8 @@ public class Main extends Activity {
         if (id != null && !Prem.known(id)) id = null;
         SharedPreferences.Editor e = prefs.edit();
         if (id != null) e.putString("premium_theme", id); else e.remove("premium_theme");
-        e.apply();
+        e.remove("civic_face").apply();
+        applyTheme();
         rebuild();
         showSettings(C_STYLE);
         if (id != null) toast(I18n.t("Tema aplicado:") + " " + I18n.t(Prem.name(id)));
@@ -13757,6 +14043,9 @@ public class Main extends Activity {
         multiLine(note);
         note.setPadding((int) (6 * s), 0, (int) (6 * s), (int) (10 * s));
         body.addView(note);
+        if (!Canal.PLAY) {
+            row(body,"Mis temas activados","Ver licencias en Strada Civic · ID "+Lic.shown(this),null,this::showCivicPurchases);
+        }
         int perRow = portrait ? 3 : 2;
         float gap = 12;
         LinearLayout rowL = null;
@@ -13896,7 +14185,7 @@ public class Main extends Activity {
             trialLine = tl;
         }
         View.OnClickListener act = new View.OnClickListener() { public void onClick(View v) {
-            if (!unlocked) unlockDialog(id); else applyPremium(inUse ? null : id);
+            if (!premiumUnlocked(id)) unlockDialog(id); else applyPremium(inUse ? null : id);
         }};
         btn.setOnClickListener(act);
         if (!inUse) cell.setOnClickListener(act);
@@ -14166,28 +14455,42 @@ public class Main extends Activity {
 
     private void checkCode(final String id, String typed) {
         final String code = Lic.normCode(typed);
-        if (code == null) { toast("El código tiene 8 letras o números después de STRD, por ejemplo STRD-7KQ2-M9XA."); return; }
-        toast("Comprobando el código…");
+        if (code == null) {
+            new TB(this,dlg()).setTitle("Revisa el formato").setMessage("Introduce un solo código de 8 letras o números después de STRD. No incluyas el ID de pantalla.")
+                .setPositiveButton("Reintentar",(d,w)->codeDialog(id)).setNegativeButton("Cerrar",null).show();
+            return;
+        }
+        final ProgressDialogLite progress = new ProgressDialogLite("Comprobando la licencia de "+Prem.name(id)+"…");
         new Thread(new Runnable() { public void run() {
-            final int r = Lic.fetch(Main.this, code);
-            h.post(new Runnable() { public void run() { codeResult(id, r, Lic.lastThemes); } });
+            final List<String> received = new ArrayList<>();
+            int result;
+            try { result = Lic.fetch(Main.this, code, received); }
+            catch (RuntimeException ex) { result = Lic.SERVICE_ERROR; }
+            final int r = result;
+            h.post(() -> {
+                progress.dismiss();
+                if (!isFinishing() && (SDK < 17 || !isDestroyed())) codeResult(id, r, received);
+            });
         }}).start();
     }
 
     private void codeResult(final String id, int r, java.util.List<String> themes) {
         if (r == Lic.OK) { unlocked(id, themes); return; }
-        String msg = r == Lic.NO_SSL
+        String msg = r == Lic.STORAGE_ERROR ? "No se pudo guardar la licencia. Comprueba el espacio libre de la pantalla y vuelve a intentarlo."
+            : r == Lic.SERVICE_ERROR ? "El servicio de licencias no está disponible. Intenta más tarde o solicita el archivo por USB."
+            : r == Lic.BAD ? "La licencia recibida no se pudo validar para el ID "+Lic.shown(this)+". Compara este ID con el que usaste al comprar."
+            : r == Lic.NO_SSL
             ? I18n.t("Hay conexión, pero la pantalla no pudo comprobar que es segura. Casi siempre es porque la fecha está mal. Tu pantalla dice: {}\n\nRevisa la fecha, la hora y el año en los ajustes de la pantalla y vuelve a intentarlo. También puedes pedir el archivo de licencia y pasarlo por USB.")
                 .replace("{}", java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, I18n.loc != null ? I18n.loc : java.util.Locale.getDefault()).format(new java.util.Date()))
             : r == Lic.NO_NET
             ? "No hay internet. Conéctate un momento (por ejemplo, con el celular como módem) y vuelve a intentarlo, o pide el archivo de licencia y pásalo por USB."
             : I18n.t("No encontramos ese código para esta pantalla. Revisa que esté bien escrito y que el ID que enviaste sea {}.").replace("{}", Lic.shown(this));
-        android.util.Log.i("StradaCaso", "licencia r=" + r);
+        if (r==Lic.BAD || r==Lic.NOT_FOUND) msg+="\n\nSi compraste en otra instalación, solicita al soporte de StradaOS que compruebe tu compra para este ID. No vuelvas a pagar.\nstradaoslauncher@gmail.com";
         TB b = new TB(this, dlg()).setTitle("No se pudo desbloquear").setMessage(msg)
             .setPositiveButton("Intentar de nuevo", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { codeDialog(id); } })
             .setNegativeButton("Cerrar", null);
-        if (r == Lic.NO_SSL || r == Lic.NO_NET) b.setNeutralButton("Archivo por USB", new DialogInterface.OnClickListener() {
+        b.setNeutralButton("Archivo por USB", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int w) { importLicense(id); } });
         b.show();
     }
@@ -14207,16 +14510,50 @@ public class Main extends Activity {
         }}).start();
     }
 
+    private List<String> localThemes() {
+        List<String> results = new ArrayList<>();
+        for (String key : Prem.IDS) if (!Prem.free(key) && Lic.has(this,key)) results.add(key);
+        return results;
+    }
+
+    private void showCivicPurchases() {
+        List<String> owned = localThemes();
+        TB dialog = new TB(this,dlg()).raw().wide().setTitle("Mis temas activados · "+Lic.shown(this));
+        if (owned.isEmpty()) {
+            dialog.setMessage("Strada Civic no encontró licencias de pago válidas en esta instalación.\n\nCompara el ID de arriba con el de StradaOS original en Ajustes → Acerca de. Si son distintos, solicita al soporte que revise la compra para este ID.\n\nstradaoslauncher@gmail.com");
+        } else {
+            String[] labels = new String[owned.size()];
+            for (int i=0;i<owned.size();i++) labels[i]=Prem.name(owned.get(i))+
+                (owned.get(i).equals(prefs.getString("premium_theme","")) ? " · En uso" : " · Aplicar");
+            dialog.setItems(labels,(d,i) -> applyLicensed(owned.get(i)));
+        }
+        dialog.setNegativeButton("Cerrar",null).show();
+    }
+
+    private void applyLicensed(String id) {
+        if (Prem.known(id) && Lic.has(this,id)) applyPremium(id);
+        else showCivicPurchases();
+    }
+
     private void unlocked(final String id, java.util.List<String> themes) {
-        final String th = themes != null && themes.contains(id) ? id : themes != null && !themes.isEmpty() ? themes.get(0) : id;
+        List<String> verified=localThemes();
+        if (themes==null) verified.clear(); else verified.retainAll(themes);
+        styleTab=1;
         if (settingsView != null && settingsCat == C_STYLE) showSettings(C_STYLE);
-        new TB(this, dlg())
-            .setTitle("¡Listo!")
-            .setMessage(I18n.t("{} quedó desbloqueado en esta pantalla. Gracias por apoyar StradaOS.").replace("{}", Prem.known(th) ? Prem.name(th) : th))
-            .setPositiveButton("Aplicar ahora", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface d, int w) { if (Prem.known(th)) applyPremium(th); } })
-            .setNegativeButton("Después", null)
-            .show();
+        boolean matches = verified.contains(id);
+        List<String> names=new ArrayList<>();
+        for (String key:verified) names.add(Prem.name(key));
+        String detail = verified.isEmpty()
+            ? "No se encontró un tema compatible guardado para este código. Revisa el ID de esta pantalla con soporte."
+            : "Temas de esta licencia: "+android.text.TextUtils.join(", ",names)+".";
+        if (!matches && !verified.isEmpty()) detail+="\n\nLa licencia recibida no incluye "+Prem.name(id)+". Revisa el código correspondiente a ese tema.";
+        TB dialog=new TB(this,dlg()).raw().wide()
+            .setTitle(matches ? Prem.name(id)+" activado" : "Revisa la licencia de "+Prem.name(id))
+            .setMessage(detail+"\n\nStrada Civic · ID "+Lic.shown(this))
+            .setNegativeButton("Cerrar",null);
+        if (matches) dialog.setPositiveButton("Aplicar ahora",(d,w)->applyLicensed(id));
+        else dialog.setPositiveButton("Otro código",(d,w)->codeDialog(id));
+        dialog.setNeutralButton("Mis temas",(d,w)->showCivicPurchases()).show();
     }
 
     // ── Probar un tema de pago viendo un anuncio (2.51): la app no muestra anuncios; el anuncio sale en el celular ──
@@ -15652,6 +15989,7 @@ public class Main extends Activity {
         }
         String d = I18n.sdf(ckClock || mgClock || arClock || (vertical && !(premium && !mapOnly)) || (obdShortDate && obdBarOn()) ? "EEE d MMM" : I18n.datePattern()).format(now);
         dateTv.setText(d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1));
+        civicRefresh();
         greetTv.setText(greetingText());
     }
 
@@ -15998,6 +16336,8 @@ public class Main extends Activity {
         if (!Float.isNaN(speedSim)) { ok = true; kmh = speedSim; fromObd = false; }
         float conv = useMph() ? kmh * 0.621371f : kmh;
         if (!fromObd) conv = speedFix(conv);      // la corrección del velocímetro es para el GPS
+        if (civicSpeedBar != null) civicSpeedBar.setProgress(ok ? Math.round(conv) : 0);
+        if (civicFaceView != null) civicFaceView.speed(ok ? Math.round(kmh < 2 ? 0 : conv) : -1, fromObd);
         if (idleView != null) {
             float iv = conv;
             if (idleSpeedTv != null) idleSpeedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : iv)) : "--");
@@ -16773,6 +17113,7 @@ public class Main extends Activity {
             sourceTv.setText("");
             timePosTv.setText("");
             playerArt.setArt(null);
+            if (civicProgress!=null) civicProgress.setProgress(0);
             playerArt.setProgress(-1);
             if (faroBar != null) faroBar.set(-1);
             if (crWave != null) crWave.set(0);
@@ -16861,15 +17202,18 @@ public class Main extends Activity {
         if (playerArt == null || (curTitle == null && curArtist == null)) return;
         if (durMs > 0 && posKnown) {
             long p = currentPos();
+            if (civicProgress!=null) civicProgress.setProgress(Math.round(1000f*p/durMs));
             playerArt.setProgress(p / (float) durMs);
             timePosTv.setText(fmt(p) + "  /  " + fmt(durMs));
             if (faroBar != null) faroBar.set(p / (float) durMs);
             if (crWave != null) crWave.set(p / (float) durMs);
         } else if (durMs > 0) {
+            if (civicProgress!=null) civicProgress.setProgress(0);
             playerArt.setProgress(-1);
             timePosTv.setText(fmt(durMs));
             if (faroBar != null) faroBar.set(-1);
         } else {
+            if (civicProgress!=null) civicProgress.setProgress(0);
             playerArt.setProgress(-1);
             timePosTv.setText("");
             if (faroBar != null) faroBar.set(-1);
@@ -17551,6 +17895,19 @@ public class Main extends Activity {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
             TEXT = 0xFFF2F3F5; MUTED = 0xFF8B9099; SOFT = 0xFFC5C8CE; CIRCLE = 0xFF23262E; ICON = 0xFFFFFFFF;
         }
+        int face = prefs.getInt("civic_face", 0);
+        if (face == 1) {
+            BG = LIGHT ? 0xfff5e8df : 0xff161216;
+            CARD = LIGHT ? 0xfffffaf4 : 0xff292128;
+            DOCK = LIGHT ? 0xffefdbcd : 0xff100e12;
+        } else if (face == 2) {
+            BG = LIGHT ? 0xffd7eeea : 0xff061b20;
+            CARD = LIGHT ? 0xfff3fffd : 0xff10282e;
+            DOCK = LIGHT ? 0xffc8e4e0 : 0xff041519;
+        } else if (face>=3 && face<CivicLayout.NAMES.length) {
+            BG = LIGHT ? 0xffeff4fa : CivicLayout.BASE[face];
+            CARD = LIGHT ? Color.WHITE : CivicLayout.TILE[face];
+        }
     }
 
     // ── Espera antes de cambiar de tema (Auto, Sistema y Luces) ──
@@ -18166,6 +18523,7 @@ public class Main extends Activity {
     private void refreshWeatherNow() { weatherAt = 0; weatherNow = null; maybeWeather(); }
 
     private void showWeather() {
+        civicRefresh();
         showPanelWeather();
         if (ppanel != null) ppanel.refreshCards();
         if (weatherBox == null) return;
@@ -18435,12 +18793,52 @@ public class Main extends Activity {
 
     // El panel de conexión se abre y se pliega a mano desde el mapa: no cuenta para marcar el tema «en uso».
     private boolean themeInUse(FreeTheme t) {
-        return !premiumActive() && prefs.getBoolean("show_car", true) == t.car && prefs.getBoolean("show_player", true)
+        return !premiumActive() && prefs.getInt("civic_face", 0) == 0 && prefs.getBoolean("show_car", true) == t.car && prefs.getBoolean("show_player", true)
             && "left".equals(prefs.getString("player_side", "right")) == t.left
             && "auto".equals(prefs.getString("nav_btn_side", "auto"))
             && (t.car || (prefs.getBoolean("map_gauge", false) == t.gauge && prefs.getBoolean("car_speed", true)
                 && t.corner.equals(prefs.getString("map_gauge_corner", "auto"))))
             && (t.compact ? "compact" : "normal").equals(prefs.getString("dock_mode", "normal"));
+    }
+
+    private void civicGallery(LinearLayout body) {
+        LinearLayout row = new LinearLayout(this);
+        body.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        for (int i = 1; i < CivicLayout.NAMES.length; i++) {
+            if (i>=3 && i%2==1) {
+                row=new LinearLayout(this);
+                body.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            }
+            final int face = i;
+            boolean active = prefs.getInt("civic_face", 0) == i && !premiumActive() && showCar;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setBackground(round(active ? RED_DARK : CARD, 16));
+            int pad = (int) (10*s);
+            cell.setPadding(pad, pad, pad, pad);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(i % 2 == 0 ? pad : 0, 0, 0, pad);
+            row.addView(cell, lp);
+            cell.addView(i>=3 ? CivicLayout.preview(this,i) : new CivicFace(this, i, true, LIGHT, useMph(), true, i == 2 ? CarPhoto.load(this) : null),
+                new LinearLayout.LayoutParams(-1, (int) (200*s)));
+            String name = "Civic " + CivicLayout.NAMES[i];
+            TextView title = tv(name + (active ? "  ·  En uso" : ""), 15, TEXT, true);
+            multiLine(title);
+            title.setGravity(Gravity.CENTER);
+            title.setPadding(0, pad, 0, 0);
+            cell.addView(title);
+            cell.setOnClickListener(v -> {
+                prefs.edit().remove("premium_theme").putInt("civic_face", face)
+                    .putBoolean("show_car", true).putBoolean("car_speed", true).putBoolean("show_player", true)
+                    .putString("player_side", face == 1 ? "right" : "left")
+                    .putString("dock_mode", face == 1 ? "compact" : "normal")
+                    .putString("nav_btn_side", "auto").putBoolean("aa_panel_open", face == 2).apply();
+                applyTheme();
+                rebuild();
+                showSettings(C_STYLE);
+                if(vertical && face>=3) toast("Diseño completo en horizontal");
+            });
+        }
     }
 
     private void applyFreeTheme(FreeTheme t) {
@@ -18450,9 +18848,10 @@ public class Main extends Activity {
             .putString("nav_btn_side", "auto")
             .putBoolean("aa_panel_open", t.panel)
             .putString("dock_mode", t.compact ? "compact" : "normal")
-            .remove("premium_theme");   // un tema gratis quita el premium
+            .remove("civic_face").remove("premium_theme");   // un tema gratis quita el premium
         if (!t.car) e.putBoolean("map_gauge", t.gauge).putBoolean("car_speed", true).putString("map_gauge_corner", t.corner);
         e.apply();
+        applyTheme();
         rebuild();
         showSettings(C_STYLE);
         toast(I18n.t("Tema aplicado:") + " " + I18n.t(t.name));
@@ -18511,6 +18910,7 @@ public class Main extends Activity {
         tabs.setPadding((int) (2 * s), 0, (int) (2 * s), (int) (12 * s));
         body.addView(tabs);
         if (tab == 1) { premiumGallery(body, portrait); return; }
+        civicGallery(body);
 
         // mismas reglas que la pantalla de inicio, para que la miniatura muestre lo que de verdad aparece
         boolean navShown = prefs.getInt("nav_btn_size", 0) != 3;
@@ -23639,6 +24039,7 @@ public class Main extends Activity {
     /** Alertas graves: abren el panel aunque se esté en otra cosa (una vez por alerta); también avisa a las ventanas. */
     private final Obd.Listener obdWatch = new Obd.Listener() { public void onObd() {
         if (obdDlg != null) obdDlg.onObd();
+        if ((civicCenter!=null || civicTrip!=null) && android.os.SystemClock.elapsedRealtime()-civicTelemetryAt>=500) civicTelemetry();
         try { odoFromObd(); } catch (Throwable ignored) { }
         if (speedFromObd || !Float.isNaN(obdKmh())) showSpeed();   // velocímetro del inicio con la velocidad del escáner
         showRpm();

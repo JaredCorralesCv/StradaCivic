@@ -147,7 +147,8 @@ final class Lic {
         if (th == null) return null;
         SharedPreferences p = c.getSharedPreferences("launcher", 0);
         String recs = p.getString("lic_records", "");
-        if (!recs.contains(rec)) p.edit().putString("lic_records", recs.length() == 0 ? rec : recs + "\n\n" + rec).commit();
+        if (!recs.contains(rec) && !p.edit().putString("lic_records", recs.length() == 0 ? rec : recs + "\n\n" + rec).commit())
+            throw new LicenseStorageException();
         cachedThemes = null;
         return th;
     }
@@ -168,12 +169,13 @@ final class Lic {
     static String fileName(String id, String code) { return hex(sha("strd-lic|" + id + "|" + code)).substring(0, 32) + ".txt"; }
 
     static final int OK = 0, NOT_FOUND = 1, NO_NET = 2, BAD = 3, NO_SSL = 4;
-    static List<String> lastThemes;
+    static final int STORAGE_ERROR = 5, SERVICE_ERROR = 6;
+    private static final class LicenseStorageException extends RuntimeException { }
 
     /** Baja la licencia del código (en un hilo aparte). */
-    static int fetch(Context c, String code) {
+    static int fetch(Context c, String code, List<String> received) {
         String name = fileName(id(c), code);
-        boolean reached = false, ssl = false;
+        boolean reached = false, ssl = false, serviceError = false;
         Net.init(c);   // TLS 1.2 y raíces actuales (Android 4.x), aunque el mapa y el clima no se hayan usado
         for (String base : URLS) {
             try {
@@ -189,21 +191,22 @@ final class Lic {
                     rc = h.getResponseCode();
                 }
                 reached = true;
-                if (rc != 200) { h.disconnect(); continue; }
+                if (rc != 200) { if (rc != 404) serviceError = true; h.disconnect(); continue; }
                 String body = new String(Backup.readAll(h.getInputStream()), "UTF-8");
                 h.disconnect();
                 List<String> th = add(c, body);
                 if (th == null) return BAD;
-                lastThemes = th;
+                received.addAll(th);
                 return OK;
-            } catch (Throwable e) {
-                Guard.log("Licencia: " + e);
+            } catch (LicenseStorageException e) { return STORAGE_ERROR; }
+            catch (Throwable e) {
+                Guard.log("Licencia: " + e.getClass().getSimpleName());
                 // 2.59 (Bodhi2026): hay internet, pero con la fecha de la pantalla mal ningún certificado sirve
                 for (Throwable x = e; x != null && !ssl; x = x.getCause())
                     ssl = x instanceof javax.net.ssl.SSLException || x instanceof java.security.cert.CertificateException;
             }
         }
-        return reached ? NOT_FOUND : ssl ? NO_SSL : NO_NET;
+        return serviceError ? SERVICE_ERROR : reached ? NOT_FOUND : ssl ? NO_SSL : NO_NET;
     }
 
     /** Busca licencias en la memoria de la pantalla y en las USB. Devuelve los temas que quedaron desbloqueados. */
