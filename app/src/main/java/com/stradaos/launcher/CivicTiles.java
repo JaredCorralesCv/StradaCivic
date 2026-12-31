@@ -1,0 +1,101 @@
+package com.stradaos.launcher;
+
+import android.content.Context;
+import android.graphics.*;
+import android.view.View;
+import java.util.List;
+
+final class CivicTiles extends View {
+    final int id;
+    final float scale;
+    final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    final RectF box=new RectF();
+    private final Main host;
+    private List<String> services;
+    private Weather.Now weather;
+    CivicTiles(Main main,int id,float scale) {
+        super(main); this.id=id; this.scale=scale; host=main;
+    }
+    void tasks(List<String> rows){ services=rows; invalidate(); }
+    void forecast(Weather.Now n){ weather=n; invalidate(); }
+    private void label(Canvas c,String text,float x,float y,float size,int color,float max,boolean bold){
+        p.setColor(color); p.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+        p.setTextSize(size);
+        float width=p.measureText(text);
+        if(width>max)p.setTextSize(size*max/width);
+        c.drawText(text,x,y,p);
+    }
+    private void icon(Canvas c,Bitmap bmp,float x,float y,float size){
+        if(bmp==null||bmp.isRecycled())return;
+        p.setColor(Color.WHITE);
+        if(Main.LIGHT)p.setColorFilter(new PorterDuffColorFilter(Main.TEXT,PorterDuff.Mode.SRC_IN));
+        box.set(x,y,x+size,y+size);
+        c.drawBitmap(bmp,null,box,p);
+        p.setColorFilter(null);
+    }
+    @Override protected void onDraw(Canvas c){
+        float w=getWidth()/scale,h=getHeight()/scale;
+        c.save(); c.scale(scale,scale);
+        p.setTextAlign(Paint.Align.LEFT);
+        int ink=Main.TEXT, sub=Main.SOFT, warn=Main.LIGHT?0xffa65600:0xffffb438;
+        if(services!=null){
+            if(id==8){
+                p.setTextAlign(Paint.Align.RIGHT);
+                label(c,"Próximo mantenimiento",w-14,28,16,ink,w-30,true);
+                String[] parts=services.get(0).split("   ·   ",2);
+                if(parts.length==2){
+                    String[] number=parts[1].split(" ",2);
+                    label(c,number[0],w-16,h*.64f,84,ink,w-38,false);
+                    if(number.length>1) label(c,number[1],w-18,h*.76f,18,sub,w-40,false);
+                }
+                label(c,parts[0],w-15,h-24,17,ink,w-32,true);
+            } else if(id==4){
+                for(int i=0;i<Math.min(2,services.size());i++){
+                    float a=services.size()==1?w:(w-10)/2,x=i*(a+10);
+                    p.setColor(Main.INNER); box.set(x,0,x+a,h); c.drawRoundRect(box,16,16,p);
+                    String[] parts=services.get(i).split("   ·   ",2);
+                    icon(c,host.asset("ic/"+(i==0?"settings":"tune")+".png"),x+13,12,20);
+                    label(c,parts[0],x+13,53,15,ink,a-26,true);
+                    if(parts.length>1)label(c,parts[1],x+13,76,14,warn,a-26,true);
+                    p.setColor(warn);c.drawRect(x+14,h-10,x+36,h-7,p);
+                }
+            } else {
+                int n=Math.min(services.size(),id==6?1:id==5?3:4);
+                float start=id==6?0:38;
+                if(start>0)label(c,id==5?"PRÓXIMOS MANTENIMIENTOS":"Mantenimientos",17,25,id==5?13:16,id==5?Main.MUTED:ink,w-32,true);
+                for(int i=0;i<n;i++){
+                    String[] pair=services.get(i).split("   ·   ",2);
+                    float y=start+(h-start-6)*(i+.5f)/n+5;
+                    p.setColor(i<2?warn:Main.MUTED);
+                    if(id==3)c.drawRect(18,y-13,21,y+5,p);else c.drawCircle(20,y-5,3,p);
+                    label(c,pair[0],33,y,16,ink,w*.59f,id==5);
+                    p.setTextAlign(Paint.Align.RIGHT);
+                    if(pair.length>1)label(c,pair[1],w-15,y,16,i<2?warn:sub,w*.28f,true);
+                    p.setTextAlign(Paint.Align.LEFT);
+                }
+            }
+        } else if(weather==null){
+            label(c,"Clima",19,h*.43f,22,ink,w-38,true);
+            label(c,"Configurar clima",19,h*.68f,14,sub,w-38,false);
+        } else {
+            Weather.Now n=weather;
+            boolean wide=id==3||id==4;
+            float sz=id==3?43:id==4?29:34;
+            if(wide)label(c,n.city==null?"Clima":n.city,16,23,15,sub,w*.6f,false);
+            float y=wide?(id==3?72:53):h*.48f;
+            icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),wide?w-58:18,wide?16:22,wide?34:46);
+            label(c,Math.round(n.temp)+"°",wide?16:79,y,sz,ink,95,true);
+            label(c,I18n.t(Weather.describe(n.code)),wide?w*.49f:80,wide?y+3:y+26,15,ink,wide?w*.46f:w-91,false);
+            int count=Math.min(id==3?6:3,n.hours.size());
+            if(wide)for(int i=0;i<count;i++){
+                Weather.Hour hour=n.hours.get(i);
+                float x=9+(w-18)*(i+.5f)/count;
+                p.setTextAlign(Paint.Align.CENTER);
+                label(c,hour.hour+":00",x,h*.63f,12,Main.MUTED,44,false);
+                icon(c,host.asset("ic/"+Weather.icon(hour.code,hour.day)+".png"),x-9,h*.68f,18);
+                label(c,Math.round(hour.temp)+"°",x,h*.93f,14,ink,40,true);
+            }
+        }
+        c.restore();
+    }
+}

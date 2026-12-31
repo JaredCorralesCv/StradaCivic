@@ -4,6 +4,18 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.63.2
+
+Se renovaron los seis tableros horizontales. Las capturas de la galería usan datos de demostración en un emulador de 1024 × 600. Para ver los mismos colores, elige modo claro en Alba y Glaciar y oscuro en los demás. Cada tarjeta usa tus datos y la carátula de tu reproductor cuando están disponibles.
+
+| Alba | Glaciar |
+|---|---|
+| ![Alba](app/src/main/assets/civic-previews/3.png) | ![Glaciar](app/src/main/assets/civic-previews/4.png) |
+| Órbita | Prisma |
+| ![Órbita](app/src/main/assets/civic-previews/5.png) | ![Prisma](app/src/main/assets/civic-previews/6.png) |
+| Atlas | Viaje |
+| ![Atlas](app/src/main/assets/civic-previews/7.png) | ![Viaje](app/src/main/assets/civic-previews/8.png) |
+
 ## Novedades de 2.63.1
 
 En Ajustes → Personalización → Temas gratis, Pulso muestra RPM y marcha estimada. Brisa combina la imagen del vehículo con consumo instantáneo y promedio. Toca la tarjeta para abrir el monitor o mantén pulsado para cambiar la foto.

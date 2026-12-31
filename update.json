@@ -1,5 +1,5 @@
 {
-  "version": "2.63.1",
-  "notes": "Ocho temas gratuitos en Personalización. Pulso y Brisa muestran datos del Civic. Alba, Glaciar, Órbita, Prisma, Atlas y Viaje ofrecen seis distribuciones horizontales. En Temas premium puedes consultar Mis temas activados y comprobar qué licencias reconoce esta instalación.",
-  "sha256": "dec24eaf4f57b76b43a199a707f49ab78db93cd366aa6d4a1815932481647c9d"
+  "version": "2.63.2",
+  "notes": "Seis temas horizontales renovados con nuevos velocímetros, carátulas, clima y mantenimiento. Compara las capturas en Ajustes → Personalización → Temas gratis. Usa el modo claro para Alba y Glaciar y el oscuro para Órbita, Prisma, Atlas y Viaje si quieres los colores de las vistas previas.",
+  "sha256": "e3ee3f2576d2719b0ae6b4c89eaa77733c3fb1de9c75426b400204e23f4bc13f"
 }

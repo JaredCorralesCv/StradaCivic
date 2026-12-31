@@ -2160,7 +2160,8 @@ public class Main extends Activity {
         if (liveMap != null) { liveMap.clearHoleFocus(); liveMap.clearBottomBlock(); }
         civicFaceView = null;
         civicBoard=0;
-        civicTime=civicDate=civicWx=civicForecast=civicService=civicCenter=null;
+        civicTime=civicDate=civicCenter=null;
+        civicWx=civicService=null;
         civicTrip=null;
         civicProgress=civicSpeedBar=null;
         if (premium) buildPremium();
@@ -2632,7 +2633,8 @@ public class Main extends Activity {
     }
 
     private boolean civicMapMode;
-    private TextView civicTime, civicDate, civicWx, civicForecast, civicService, civicCenter;
+    private TextView civicTime, civicDate, civicCenter;
+    private CivicTiles civicWx, civicService;
     private TextView[] civicTrip;
     private android.widget.ProgressBar civicProgress, civicSpeedBar;
     private int civicBoard;
@@ -2654,23 +2656,7 @@ public class Main extends Activity {
             civicTime.setText(timeTv.getText());
             civicDate.setText(dateTv.getText());
         }
-        if (civicWx != null) {
-            Weather.Now n = prefs.getBoolean("weather_on", true) ? weatherNow : null;
-            civicWx.setText(n == null ? "Clima" : deg(n.temp) + "  " + I18n.t(Weather.describe(n.code)));
-            StringBuilder forecast = new StringBuilder();
-            if (n == null) forecast.append("Configurar clima");
-            else {
-                if (n.city != null) forecast.append(n.city);
-                if (civicBoard == 3 && !n.hours.isEmpty()) {
-                    forecast.append("\n\n");
-                    for (int i=0; i < Math.min(4,n.hours.size()); i++) {
-                        Weather.Hour hour = n.hours.get(i);
-                        forecast.append(hour.hour).append("h ").append(deg(hour.temp)).append("   ");
-                    }
-                }
-            }
-            civicForecast.setText(forecast);
-        }
+        if (civicWx!=null) civicWx.forecast(prefs.getBoolean("weather_on",true)?weatherNow:null);
         civicTelemetry();
         if (civicService!=null) civicMaintenance();
     }
@@ -2679,7 +2665,12 @@ public class Main extends Activity {
     private void civicTelemetry() {
         civicTelemetryAt=android.os.SystemClock.elapsedRealtime();
         if (civicTrip != null) for (int i=0; i<4; i++)
-            civicTrip[i].setText(Obd.tripValue(this,CIVIC_KEYS[i]) + "\n" + CIVIC_LABELS[i]);
+        {
+            String value=Obd.tripValue(this,CIVIC_KEYS[i]);
+            android.text.SpannableString text=new android.text.SpannableString(value+"\n"+CIVIC_LABELS[i]);
+            text.setSpan(new android.text.style.RelativeSizeSpan(value.length()<=6?1.75f:1.18f),0,value.length(),33);
+            civicTrip[i].setText(text);
+        }
         if (civicCenter != null) civicCenter.setText("C I V I C\n" + ObdBar.value("rpm") + " RPM\nMarcha est.  " + ObdBar.value("gear"));
     }
 
@@ -2688,15 +2679,15 @@ public class Main extends Activity {
             List<org.json.JSONObject> tasks = maint();
             java.util.Collections.sort(tasks, (a,b) -> Double.compare(taskFrac(a), taskFrac(b)));
             ArrayList<String> rows = new ArrayList<>();
-            if (oilOn()) rows.add("Aceite   ·   " + Math.round(toUnit(oilNextKm()-odoKm())) + " " + unit());
-            for (org.json.JSONObject task : tasks) rows.add(taskName(task) + "   ·   " + taskLeftText(task));
-            if (rows.isEmpty()) rows.add("Configurar servicios");
-            StringBuilder text = new StringBuilder();
-            for (int i=0; i<Math.min(civicService.getMaxLines(),rows.size()); i++) {
-                if (i>0) text.append("\n");
-                text.append(rows.get(i));
+            double oil=oilOn()?(oilNextKm()-odoKm())/Math.max(1,prefs.getFloat("oil_interval_km",5000)):Double.POSITIVE_INFINITY;
+            int index=0;
+            for (org.json.JSONObject task : tasks){
+                if(taskFrac(task)<oil)index++;
+                rows.add(taskName(task) + "   ·   " + taskLeftText(task));
             }
-            civicService.setText(text);
+            if(oilOn())rows.add(index,"Aceite   ·   " + Math.round(toUnit(oilNextKm()-odoKm())) + " " + unit());
+            if (rows.isEmpty()) rows.add("Configurar servicios");
+            civicService.tasks(rows);
         }
     }
 
@@ -2706,28 +2697,46 @@ public class Main extends Activity {
         float a = tall ? Math.min(w-38,h-172) : thin ? h-14 : Math.min(w*.31f,h-28);
         playerArt = new PlayerArt(this,s,asset("ic/music_note.png"));
         if (civicBoard==5) playerArt.setDisc(INNER,CivicLayout.ACCENT[5]);
-        else playerArt.setSquare(MUTED,INNER);
-        place(panel,playerArt,tall?(w-a)/2:10,tall?12:(h-a)/2,a,a);
+        else playerArt.setTile(INNER);
+        boolean cover=civicBoard==6 || civicBoard==8;
+        if(cover){
+            playerArt.cover();
+            place(panel,playerArt,0,0,w,h);
+        }else place(panel,playerArt,tall?(w-a)/2:10,tall?12:(h-a)/2,a,a);
         float x=tall?12:a+20, tw=w-x-(thin?172:12), y=tall?a+16:thin?(h-50)/2:12;
-        trackTv=civicLabel(panel,"",17,TEXT,x,y,tw,26);
-        artistTv=civicLabel(panel,"",13,SOFT,x,y+26,tw,22);
+        if(cover){ x=20;tw=w-(thin?202:40);y=thin?22:h-159; }
+        if(civicBoard==7)y+=16;
+        if(civicBoard==3){playerArt.setTranslationX(161*s);x+=161;tw=w-x-219;}
+        if(civicBoard==4)y=5;
+        trackTv=civicLabel(panel,"",cover?22:18,cover?Color.WHITE:TEXT,x,y,tw,26);
+        artistTv=civicLabel(panel,"",15,cover?0xffeeeeee:SOFT,x,y+27,tw,22);
+        trackTv.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
+        artistTv.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
         timePosTv = new TextView(this);
         sourceTv = new TextView(this);
-        if (h>=175) place(panel,timePosTv,x,y+48,tw,20);
-        timePosTv.setTextColor(MUTED);
+        if (h>=175) place(panel,timePosTv,x,civicBoard==7?h-166:y+50,tw,20);
+        if(civicBoard==3)place(panel,timePosTv,w-212,12,200,20);
+        timePosTv.setTextColor(cover?Color.WHITE:MUTED);
         timePosTv.setGravity(Gravity.CENTER);
         timePosTv.setTextSize(TypedValue.COMPLEX_UNIT_PX,12*s);
-        civicProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        civicProgress=civicBoard==7?new CivicMeter(this,false):new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         civicProgress.setMax(1000);
-        place(panel,civicProgress,x,thin?h-12:h-76,tw,10);
+        if(civicBoard==3)place(panel,civicProgress,w-210,h-24,196,12);
+        else place(panel,civicProgress,x,civicBoard==4?55:civicBoard==7?h-131:thin?h-15:h-86,tw,civicBoard==7?24:12);
+        if(SDK>=21)civicProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(cover?Color.WHITE:TEXT));
         float mid=thin?w-86:x+tw/2, cy=thin?h/2:h-35;
+        if(civicBoard==3)mid=85;
+        if(civicBoard==7)cy=h-63;
         String[] symbols={"skip_previous","play_arrow","skip_next"};
         int[] keys={KeyEvent.KEYCODE_MEDIA_PREVIOUS,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,KeyEvent.KEYCODE_MEDIA_NEXT};
         for(int i=0;i<3;i++){
-            int b=i==1?54:44;
-            View control=circleIcon(symbols[i],b,26,i==1?RED:BTN);
+            int b=civicBoard==7?(i==1?74:54):i==1?54:44;
+            View control=circleIcon(symbols[i],b,26,cover?(i==1?0x44ffffff:0x00000000):i==1?(civicBoard==4?TEXT:RED):BTN);
+            ImageView glyph=(ImageView)((FrameLayout)control).getChildAt(0);
+            if(cover || i==1 && (civicBoard!=4 || LIGHT))glyph.setColorFilter(Color.WHITE);
+            else if(i==1)glyph.setColorFilter(Color.BLACK);
             if(i==1) playIc=(ImageView)((FrameLayout)control).getChildAt(0);
-            place(panel,control,mid+(i-1)*55-b/2f,cy-b/2f,b,b);
+            place(panel,control,mid+(i-1)*(civicBoard==7?80:55)-b/2f,cy-b/2f,b,b);
             control.setOnClickListener(mediaClick(keys[i]));
         }
         panel.setOnClickListener(v -> openMusicApp());
@@ -2770,10 +2779,37 @@ public class Main extends Activity {
 
     private void buildCivicBoard(int id) {
         civicBoard=id;
-        board.setBackground(new GradientDrawable(GradientDrawable.Orientation.TR_BL,
+        board.setBackground(new GradientDrawable(id==8?GradientDrawable.Orientation.BL_TR:GradientDrawable.Orientation.TR_BL,
             new int[]{BG, LIGHT ? 0xffe1edf6 : id==8?0xff42618a:CARD}));
+        if(id==5 || id==6) place(board,new CivicLights(this,id),0,0,1024+ex,600);
+
+        if(id==4) {
+            FrameLayout stack=card(82,56,386,532,CARD);
+            if(SDK>=21)stack.setElevation(0);
+        }
+        int headerStart=board.getChildCount();
         buildTop();
-        if (id==6 || id==8) {
+        int headerEnd=board.getChildCount();
+        greetTv.setVisibility(View.GONE);
+        if((id==3 || id==4) && !obdBarOn()){
+            timeTv.setTextSize(TypedValue.COMPLEX_UNIT_PX,16*s);
+            ((View)timeTv.getParent()).setTranslationX((id==3?300:540+ex)*s);
+        }
+        if((id==4 || id==5) && !obdBarOn()){
+            String cm=prefs.getString("conn_buttons","both");
+            float left=id==4?114:16;
+            if("both".equals(cm)||"aa".equals(cm)){
+                TextView aa=civicLabel(board,"Android Auto",15,TEXT,left,6,155,40);
+                aa.setBackground(round(CARD,20));
+                aa.setOnClickListener(v -> openAndroidAuto());
+            }
+            if("both".equals(cm)||"cp".equals(cm)){
+                TextView cp=civicLabel(board,"CarPlay",15,TEXT,left+165,6,140,40);
+                cp.setBackground(round(CARD,20));
+                cp.setOnClickListener(v -> openCarPlay());
+            }
+        }
+        if (id==5 || id==6 || id==7 || id==8) {
             timeTv.setVisibility(View.GONE);
             dateTv.setVisibility(View.GONE);
         }
@@ -2791,41 +2827,89 @@ public class Main extends Activity {
             float x=tile.x,y=tile.y,w=tile.w,h=tile.h;
             if(tile.type==CivicLayout.MAP){
                 mapX=x; mapY=y; mapW=w; mapH=h;
+                if(id==5){
+                    View edge=new View(this);
+                    GradientDrawable ring=round(Color.TRANSPARENT,w/2+3);
+                    ring.setStroke(Math.max(1,(int)(3*s)),0xffff3713);
+                    edge.setBackground(ring);
+                    place(board,edge,x-3,y-3,w+6,h+6);
+                }
+                int previous=board.getChildCount();
+                boolean atlas=id==7 && !"both".equals(prefs.getString("center_card","map"));
+                if(id==7 && !atlas){mapX=425; mapW=w-425; mapY=56;mapH=h-56;}
                 buildAaCard();
-                if(id==5 && liveMap!=null) liveMap.setAttributionCentered(w*.5f*s,54*s,184*s);
+                if(atlas){
+                    for(int i=0;i<previous;i++)board.getChildAt(0).bringToFront();
+                    if(liveMap!=null){
+                        liveMap.setLeftInset(424*s);
+                        liveMap.setBottomBlock(430*s,516*s,(w-90)*s,h*s);
+                    }
+                    for(View v:new View[]{mapTagBox,navHud,navLaneBox,camBadgeTv,speedSignTv}){
+                        if(v==null)continue;
+                        FrameLayout.LayoutParams params=(FrameLayout.LayoutParams)v.getLayoutParams();
+                        params.leftMargin+=(int)((v==navLaneBox?210:424)*s);
+                        if(v==navHud)params.width=(int)((w-448)*s);
+                        v.setLayoutParams(params);
+                    }
+                }
+                if(id==4 && liveMap!=null){
+                    liveMap.setBottomBlock(0,374*s,w*s,h*s);
+                    liveMap.setControlsInset(56*s,160*s,0,-1,0);
+                    liveMap.setAttributionCentered(w*.5f*s,368*s);
+                }
+                if(id==7 && liveMap!=null)liveMap.setAttributionCentered((mapW*.5f+(atlas?210:0))*s,450*s);
+                if(id==5){
+                    if(liveMap!=null)liveMap.setAttributionCentered(w*.5f*s,54*s,184*s,true);
+                    if(mapTagBox!=null)mapTagBox.setTranslationY(42*s);
+                }
                 continue;
             }
             FrameLayout f=card(x,y,w,h,CARD);
-            if(id==5 || id==6 || id==8){
-                GradientDrawable bg=round(CARD, id==5 && tile.type==CivicLayout.DIAL?163:24);
-                bg.setStroke(Math.max(1,(int)(2*s)),id==5?0xbaff3814:0x48ffffff);
+            if((id==3 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.PHOTO)) ||
+                (id==4 && (tile.type==CivicLayout.PHOTO || tile.type==CivicLayout.SPEED || tile.type==CivicLayout.SERVICE))){
+                f.setBackgroundColor(Color.TRANSPARENT);
+            }else if(id==5 || id==6 || id==8 || id==7){
+                int fill=id==6?(CARD&0xffffff)|0x8a000000:id==7?(CARD&0xffffff)|0xee000000:CARD;
+                GradientDrawable bg=round(fill, id==5 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.CENTER)?163:24);
+                bg.setStroke(Math.max(1,(int)((id==5 && tile.type==CivicLayout.DIAL?3:2)*s)),id==5?0xeeff3814:0x48ffffff);
+                if(id==5 && tile.type==CivicLayout.CENTER){
+                    bg.setStroke(Math.max(2,(int)(7*s)),0xffff3814);
+                    bg.setColor(LIGHT?0xfffafafa:0xff0e0e12);
+                }
                 f.setBackground(bg);
-            }
+                if(id==8 && tile.type!=CivicLayout.WEATHER && tile.type!=CivicLayout.DOCK && tile.type!=CivicLayout.SWITCH)
+                    f.setBackgroundColor(Color.TRANSPARENT);
+            }else if(SDK>=21)f.setElevation(7*s);
             switch(tile.type){
                 case CivicLayout.DIAL:
-                    carGauge=new Gauge(this,s);
+                    carGauge=new CivicDial(this,s,id,useMph());
                     carGauge.setColors(CivicLayout.ACCENT[id],TEXT,SOFT);
                     carGauge.setUnit(useMph());
                     carGauge.setNumber(true);
                     carGauge.setCompact(true);
-                    place(f,carGauge,10,10,w-20,h-20);
+                    place(f,carGauge,5,5,w-10,h-10);
+                    if(id==3 || id==6){
+                        if(id==3)gpsTv=civicLabel(board,"GPS",13,SOFT,x,y+h,w,22);
+                        else gpsTv=civicLabel(f,"GPS",13,SOFT,12,6,72,21);
+                    }
                     f.setOnClickListener(v -> openVehiclePanel());
                     break;
                 case CivicLayout.PHOTO:
                     ImageView vehicle=new ImageView(this);
                     vehicle.setImageBitmap(CarPhoto.load(this));
                     vehicle.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    place(f,vehicle,6,6,w-12,h-12);
+                    place(f,vehicle,6,id==3?14:0,w-12,h-(id==3?26:3));
                     f.setOnClickListener(v -> photoMenu());
                     break;
                 case CivicLayout.SPEED:
-                    speedTv=civicLabel(f,"—",id==4?52:32,TEXT,6,0,110,h);
-                    civicLabel(f,useMph()?"mph":"km/h",16,SOFT,112,0,62,h);
+                    speedTv=civicLabel(f,"—",id==4?58:30,TEXT,6,0,110,id==4?h:43);
+                    civicLabel(f,useMph()?"mph":"km/h",id==4?19:13,SOFT,id==4?112:30,id==4?0:37,62,id==4?h:22);
                     gpsTv=civicLabel(f,"",14,SOFT,180,0,w-188,id==4?h:34);
                     if(id==7){
-                        civicSpeedBar=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+                        civicSpeedBar=new CivicMeter(this,true);
                         civicSpeedBar.setMax(useMph()?130:210);
-                        place(f,civicSpeedBar,186,34,w-208,18);
+                        place(f,civicSpeedBar,141,14,w-165,36);
+                        gpsTv.setVisibility(View.GONE);
                     }
                     f.setOnClickListener(v -> openVehiclePanel());
                     break;
@@ -2833,36 +2917,31 @@ public class Main extends Activity {
                     civicMusic(f,w,h);
                     break;
                 case CivicLayout.WEATHER:
-                    civicWx=civicLabel(f,"",id==3?28:18,TEXT,6,6,w-12,h*.46f);
-                    civicForecast=civicLabel(f,"",14,SOFT,6,h*.46f,w-12,h*.54f-4);
-                    civicForecast.setSingleLine(false);
-                    civicForecast.setMaxLines(4);
+                    civicWx=new CivicTiles(this,id,s);
+                    place(f,civicWx,0,0,w,h);
                     f.setOnClickListener(v -> {
                         if(weatherNow==null || !prefs.getBoolean("weather_on",true)) showSettings(C_MAP);
                         else showWeatherDetail();
                     });
                     break;
                 case CivicLayout.SERVICE:
-                    int offset=h>70?40:0;
-                    if(offset!=0) civicLabel(f,"MANTENIMIENTOS",13,SOFT,10,6,w-20,32);
-                    civicService=civicLabel(f,"",16,TEXT,10,offset,w-20,h-offset);
-                    civicService.setSingleLine(false);
-                    civicService.setMaxLines(Math.min(5,(int)((h-offset)/30)));
-                    civicService.setLineSpacing(6*s,1);
+                    civicService=new CivicTiles(this,id,s);
+                    place(f,civicService,0,0,w,h);
                     f.setOnClickListener(v -> showSettings(C_MAINT));
                     break;
                 case CivicLayout.DOCK:
                     civicDock(f,w,h);
                     break;
                 case CivicLayout.CLOCK:
-                    civicTime=civicLabel(f,"",id==8?36:42,TEXT,6,2,w-12,h*.64f);
+                    if(id==8){ civicTime=new CivicClock(this);place(f,civicTime,12,2,w-24,h*.64f); }
+                    else civicTime=civicLabel(f,"",50,TEXT,6,2,w-12,h*.64f);
                     civicDate=civicLabel(f,"",16,SOFT,6,h*.63f,w-12,h*.32f);
                     if(id==8) civicTime.setTypeface(android.graphics.Typeface.MONOSPACE);
                     break;
                 case CivicLayout.TRIP:
                     civicTrip=new TextView[4];
                     for(int i=0;i<4;i++){
-                        civicTrip[i]=civicLabel(f,"",16,TEXT,5+i%2*w/2,5+i/2*h/2,w/2-10,h/2-10);
+                        civicTrip[i]=civicLabel(f,"",14,TEXT,5+i%2*w/2,5+i/2*h/2,w/2-10,h/2-10);
                         civicTrip[i].setSingleLine(false);
                         civicTrip[i].setMaxLines(2);
                         civicTrip[i].setBackground(round(INNER,18));
@@ -2870,7 +2949,10 @@ public class Main extends Activity {
                     f.setOnClickListener(v -> obdGo("obd_trip").run());
                     break;
                 case CivicLayout.CENTER:
-                    civicCenter=civicLabel(f,"",19,TEXT,0,0,w,h);
+                    civicCenter=civicLabel(f,"",16,TEXT,0,0,w,h);
+                    civicTime=civicLabel(board,"",16,TEXT,x-33,341,w+66,34);
+                    civicTime.setBackground(round(0x32ffffff,17));
+                    civicDate=new TextView(this);
                     civicCenter.setSingleLine(false);
                     civicCenter.setMaxLines(3);
                     f.setOnClickListener(v -> openVehiclePanel());
@@ -2885,6 +2967,7 @@ public class Main extends Activity {
                     break;
             }
         }
+        if(id==6) for(int i=headerStart;i<headerEnd;i++)board.getChildAt(headerStart).bringToFront();
         setGps(false,0);
     }
 
@@ -4102,7 +4185,7 @@ public class Main extends Activity {
             card = crStage;
         }
         // fondo decorativo mientras no hay GPS; encima, el mapa en vivo (Faro: sin dibujo de relleno, el área queda limpia)
-        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : civicBoard==5 ? mapW*.5f*s : 20*s), new FrameLayout.LayoutParams(-1, -1));
+        if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : civicBoard==5 ? mapW*.5f*s : 20*s).detail(civicBoard), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); if (crT) return; buildAaCardRest(card); startCenterPager(); return; }
         liveMap = new LiveMapView(this, s, crT ? 0 : civicBoard==5 && Nav.active==null ? mapW*.5f*s : 20*s);
         liveMap.soft = crT && SDK >= 21;
@@ -4274,12 +4357,13 @@ public class Main extends Activity {
         String cm = prefs.getString("conn_buttons", "both");
         // Carbono: Android Auto y CarPlay van en la barra de arriba (el reproductor y el clima flotan abajo del mapa)
         boolean carbT = premium && (Prem.carb() || Prem.cards() || Prem.cockpit() || Prem.mirage() || Prem.halo() || Prem.arco());   // Arco: van en su columna
+        if(((civicBoard==4 || civicBoard==5) && !obdBarOn()) || civicBoard==7) carbT=true;
         boolean showAa = !carbT && ("both".equals(cm) || "aa".equals(cm)), showCp = !carbT && ("both".equals(cm) || "cp".equals(cm));
         int nBtn = (showAa ? 1 : 0) + (showCp ? 1 : 0);
         // Aurora con su cabecera: el clima ya tiene su tarjeta arriba (con «Solo mapa» vuelve al panel)
         boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true) && !(premium && !mapOnly);
-        boolean hasPanel = nBtn > 0 || wx;
-        final float panelY = hasPanel ? mapH - 96 : mapH, panelW = mapW - 24 - insL - insR;
+        boolean hasPanel = (nBtn > 0 || wx) && (obdBarOn() || (civicBoard!=4 && civicBoard!=5)) && civicBoard!=7;
+        final float panelY = mapH - (hasPanel ? 96 : 0) - (civicBoard==4 ? 155 : 0), panelW = mapW - 24 - insL - insR;
         final FrameLayout panel = new FrameLayout(this);
         panel.setBackground(round(faroT ? Faro.glass(LIGHT) : (CARD & 0x00FFFFFF) | 0xEB000000, 16));
         place(card, panel, 12 + insL, panelY, panelW, 84);
@@ -4292,6 +4376,7 @@ public class Main extends Activity {
         boolean nbLeft = "left".equals(nbSide) || ("auto".equals(nbSide) && playerLeft);
         final View navBtn = circleIcon("map", nb, nb / 2, (CARD & 0x00FFFFFF) | 0xEB000000);
         place(card, navBtn, nbLeft ? 12 + insL : mapW - 12 - nb - insR, panelY - 12 - nb, nb, nb);
+        if(civicBoard==7) {navBtn.setTranslationY(-74*s);if(nbLeft && mapX==0)navBtn.setTranslationX(424*s);}
         if (nbSize == 3 || faroT || (premium && (Prem.mirage() || Prem.halo()))) navBtn.setVisibility(View.GONE);   // Faro: el buscador de arriba abre la navegación
         // 2.20 (Daniel): mini velocímetro sobre el mapa cuando la tarjeta del vehículo está oculta
         mapGauge = null;
@@ -15927,7 +16012,7 @@ public class Main extends Activity {
         return f;
     }
 
-    private Bitmap asset(String path) {
+    Bitmap asset(String path) {
         Bitmap b = iconCache.get(path);
         if (b != null) return b;
         try {
@@ -18527,6 +18612,7 @@ public class Main extends Activity {
         showPanelWeather();
         if (ppanel != null) ppanel.refreshCards();
         if (weatherBox == null) return;
+        if(civicWx!=null){weatherBox.setVisibility(View.GONE);return;}
         if (!prefs.getBoolean("weather_on", true) || weatherNow == null) { weatherBox.setVisibility(View.GONE); return; }
         weatherBox.setVisibility(View.VISIBLE);
         weatherIc.setImageBitmap(asset("ic/" + Weather.icon(weatherNow.code, weatherNow.day) + ".png"));
@@ -18832,7 +18918,7 @@ public class Main extends Activity {
                     .putBoolean("show_car", true).putBoolean("car_speed", true).putBoolean("show_player", true)
                     .putString("player_side", face == 1 ? "right" : "left")
                     .putString("dock_mode", face == 1 ? "compact" : "normal")
-                    .putString("nav_btn_side", "auto").putBoolean("aa_panel_open", face == 2).apply();
+                    .putString("nav_btn_side", "auto").putBoolean("aa_panel_open", face == 2 || face == 3).apply();
                 applyTheme();
                 rebuild();
                 showSettings(C_STYLE);

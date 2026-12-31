@@ -131,6 +131,28 @@ public class PlayerArt extends View {
         invalidate();
     }
 
+    private boolean civicCover;
+    void cover(){ civicCover=true; }
+    private void drawCover(Canvas c) {
+        float w=getWidth(), h=getHeight();
+        box.set(0,0,w,h);
+        if(bitmap!=null && !bitmap.isRecycled()){
+            BitmapShader image=new BitmapShader(bitmap,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
+            float k=Math.max(w/bitmap.getWidth(),h/bitmap.getHeight());
+            Matrix m=new Matrix();
+            m.setScale(k,k);
+            m.postTranslate((w-k*bitmap.getWidth())/2,(h-k*bitmap.getHeight())/2);
+            image.setLocalMatrix(m);
+            art.setShader(image);
+        } else art.setShader(new android.graphics.LinearGradient(0,0,w,h,0xff654677,0xff142c4a,Shader.TileMode.CLAMP));
+        c.drawRoundRect(box,22*s,22*s,art);
+        boolean banner=w>2*h;
+        art.setShader(new android.graphics.LinearGradient(0,0,banner?w:0,banner?0:h,
+            banner?0xcc45140a:0x00000000,banner?0x7714090b:0xef06091b,Shader.TileMode.CLAMP));
+        c.drawRoundRect(box,22*s,22*s,art);
+        art.setShader(null);
+    }
+
     public void setArt(Bitmap b) {
         bitmap = b;
         invalidate();
@@ -202,6 +224,7 @@ public class PlayerArt extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if(civicCover){drawCover(c);return;}
         float w = getWidth(), h = getHeight();
         if (disc) { drawDisc(c, w, h); return; }
         if (tile) { drawTile(c, w, h); return; }
