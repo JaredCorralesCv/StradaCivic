@@ -1,0 +1,32 @@
+# Strada Civic
+
+Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automática de cinco velocidades. Adaptación independiente de [StradaOS 2.61.0](https://github.com/lordnordic-debug/StradaOS/commit/2e1dd72) bajo [GPL-3.0](LICENSE). Mantiene la interfaz de StradaOS, con cambios en la conexión, telemetría, alertas y distribución. No es una versión oficial de StradaOS ni de Honda.
+
+[Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
+
+## Instalación y actualizaciones
+
+Instala el APK sobre Strada Civic 2.61.0-civic sin desinstalar. Esa versión anterior todavía consulta las publicaciones de StradaOS. A partir de 2.61.1 abre **Ajustes → Acerca de → Actualizar Strada Civic**. Elige **Descargar e instalar** y confirma en Android. Si la pantalla lo pide, autoriza la instalación desde Strada Civic. También puedes activar o desactivar la consulta periódica en Acerca de.
+
+El canal usa GitHub Releases de este repositorio y un archivo update.json de respaldo. Antes de abrir el instalador compara el paquete, el código de versión y la firma. El identificador com.stradaos.launcher.civic permite conservar Civic y StradaOS por separado.
+
+## Vehículo
+
+- La conexión Bluetooth clásica del Vgate admite selección directa, dirección MAC o emparejamiento. Solo una app debe ocupar el adaptador a la vez.
+- En **Ajustes → Tu vehículo → Marcha y consumo**, configura la barra de Strada. La selección inicial muestra marcha, refrigerante, consumo instantáneo y promedio. Si ya elegiste tus datos, añade Marcha estimada a la selección de hasta cuatro.
+- La marcha se infiere por RPM y velocidad. No lee la posición de la palanca. Puede discrepar con el convertidor desbloqueado. En parado desaparece. El aprendizaje se limita al 15 % de las relaciones iniciales.
+- El modo métrico muestra km/L en circulación y L/h al detenerse. El cálculo prioriza caudal directo, MAF, carga absoluta y finalmente presión de admisión con cilindrada de 1.8 L. Los litros del viaje son una estimación. El simulador queda separado del promedio guardado y del aprendizaje.
+- En **Tu vehículo → Escáner OBD-II → Alertas** se pueden editar los umbrales. Valores iniciales del perfil Civic: refrigerante a 105 °C durante 30 s y 110 °C durante 2 s, batería por debajo de 12.2 V durante 120 s con motor en marcha o de 11.9 V durante 10 s con motor apagado, RPM desde 6500 y aviso de Check Engine. Estos valores reproducen el perfil del proyecto, sin validación de fábrica.
+
+## Compilación
+
+Abre el proyecto en Android Studio con Android SDK 35. El canal Civic se genera con la tarea assembleDebug, con depuración desactivada. No uses assembleRelease para distribuir este canal. Las compilaciones locales con un certificado diferente no actualizan la publicación.
+
+~~~powershell
+.\gradlew.bat :app:assembleDebug
+.\checks\test.ps1
+~~~
+
+Para publicar, aumenta versionCode y versionName en app/build.gradle, conserva el certificado de firma original fuera del repositorio, actualiza update.json y publica una versión estable con etiqueta vX.Y.Z y archivo StradaCivic-X.Y.Z.apk. No se requieren credenciales de GitHub en la pantalla.
+
+[Privacidad del proyecto original](PRIVACY.md) · [Código original de StradaOS](https://github.com/lordnordic-debug/StradaOS)
