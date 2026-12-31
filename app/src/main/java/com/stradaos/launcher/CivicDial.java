@@ -37,7 +37,7 @@ final class CivicDial extends Gauge {
         c.scale(z,z);
         float start=big?137:148, sweep=540-2*start;
         float angle=start+sweep*Math.min(1,speed/max);
-        int accent=CivicLayout.ACCENT[theme], ink=Main.TEXT;
+        int accent=theme==6?0xffff4020:CivicLayout.ACCENT[theme], ink=Main.TEXT;
         int blank=Main.LIGHT?0xffe2e6ec:0x38ffffff;
         int r=sport?146:150;
         arc.set(-r,-r,r,r);
@@ -70,7 +70,7 @@ final class CivicDial extends Gauge {
             c.restore();
         }
         String val=fix?String.valueOf(Math.round(speed)):"—", unit=miles?"mph":"km/h";
-        if(simple) text(c,val+" "+unit,0,78,21,Main.SOFT,true);
+        if(simple) text(c,val+" "+unit,0,78,20,Main.SOFT,false);
         else if(sport){
             p.setTextSkewX(-.17f);
             text(c,val,-20,22,66,ink,true);
@@ -93,7 +93,7 @@ final class CivicLights extends View {
         float w=getWidth(),h=getHeight();
         if(theme==6){
             java.util.Random rand=new java.util.Random(831);
-            int[] colors={0x77ff8657,0x668bcaff,0x88719eff,0x7775ddd7,0x88ffd589};
+            int[] colors={0xc7ff8657,0xaaffb690,0x98719eff,0x8875ddd7,0xabffd589};
             for(int i=0;i<55;i++){
                 float x=w*rand.nextFloat(),y=h*(.28f+.8f*rand.nextFloat()),r=h*(.05f+rand.nextFloat()*.12f);
                 int color=colors[i%colors.length];
@@ -102,7 +102,7 @@ final class CivicLights extends View {
             }
         } else if(theme==5){
             float k=h/600;
-            RectF frame=new RectF(84*k,56*k,w-9*k,396*k);
+            RectF frame=new RectF(94*k,49*k,w-8*k,393*k);
             p.setStyle(Paint.Style.STROKE);
             for(int i=22;i>=1;i--){
                 p.setColor(i==1?0xbdff411d:0x06ff3100);

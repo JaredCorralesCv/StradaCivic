@@ -4,6 +4,10 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.63.3
+
+Se ajustaron los seis tableros para pantallas 1024 × 600. Las capturas se tomaron con Ajustes → Sistema → Ocultar la barra del sistema. La opción se puede cambiar en cualquier momento. Viaje muestra la altitud cuando el GPS la informa y permite abrir el reproductor de video existente. Atlas incorpora una columna de controles y Prisma ofrece acceso al panel de conexión del teléfono.
+
 ## Novedades de 2.63.2
 
 Se renovaron los seis tableros horizontales. Las capturas de la galería usan datos de demostración en un emulador de 1024 × 600. Para ver los mismos colores, elige modo claro en Alba y Glaciar y oscuro en los demás. Cada tarjeta usa tus datos y la carátula de tu reproductor cuando están disponibles.

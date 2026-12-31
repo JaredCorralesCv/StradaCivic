@@ -1,5 +1,5 @@
 {
-  "version": "2.63.2",
-  "notes": "Seis temas horizontales renovados con nuevos velocímetros, carátulas, clima y mantenimiento. Compara las capturas en Ajustes → Personalización → Temas gratis. Usa el modo claro para Alba y Glaciar y el oscuro para Órbita, Prisma, Atlas y Viaje si quieres los colores de las vistas previas.",
-  "sha256": "e3ee3f2576d2719b0ae6b4c89eaa77733c3fb1de9c75426b400204e23f4bc13f"
+  "version": "2.63.3",
+  "notes": "Se ajustaron los seis tableros horizontales. Nuevos controles en Atlas, conexión en Prisma, video y altitud GPS en Viaje. Para obtener las proporciones de las capturas activa Ocultar la barra del sistema.",
+  "sha256": "1d6df26d0a67ffcb87430dcf718b8db870abf0082d8badff0d7be74a766be961"
 }

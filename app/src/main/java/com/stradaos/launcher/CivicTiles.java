@@ -41,12 +41,21 @@ final class CivicTiles extends View {
         if(services!=null){
             if(id==8){
                 p.setTextAlign(Paint.Align.RIGHT);
-                label(c,"Próximo mantenimiento",w-14,28,16,ink,w-30,true);
+                label(c,"Próximo mantenimiento",w-14,33,15,ink,w-30,true);
+                for(int i=1;i<Math.min(3,services.size());i++){
+                    String[] row=services.get(i).split("   ·   ",2);
+                    if(row.length==2){
+                        float top=i==1?44:h-82;
+                        c.save(); c.clipRect(10,top,w-10,top+44);
+                        label(c,row[1],w-19,top+34,42,(ink&0xffffff)|0x35_000000,w-36,false);
+                        c.restore();
+                    }
+                }
                 String[] parts=services.get(0).split("   ·   ",2);
                 if(parts.length==2){
                     String[] number=parts[1].split(" ",2);
-                    label(c,number[0],w-16,h*.64f,84,ink,w-38,false);
-                    if(number.length>1) label(c,number[1],w-18,h*.76f,18,sub,w-40,false);
+                    label(c,number[0],w-18,h*.63f,86,ink,w-38,false);
+                    if(number.length>1) label(c,number[1],Math.max(70,w-32-p.measureText(number[0])),h*.52f,18,sub,59,false);
                 }
                 label(c,parts[0],w-15,h-24,17,ink,w-32,true);
             } else if(id==4){
@@ -54,7 +63,7 @@ final class CivicTiles extends View {
                     float a=services.size()==1?w:(w-10)/2,x=i*(a+10);
                     p.setColor(Main.INNER); box.set(x,0,x+a,h); c.drawRoundRect(box,16,16,p);
                     String[] parts=services.get(i).split("   ·   ",2);
-                    icon(c,host.asset("ic/"+(i==0?"settings":"tune")+".png"),x+13,12,20);
+                    icon(c,host.asset("ic/"+(i==0?"verified_user":"air")+".png"),x+13,12,20);
                     label(c,parts[0],x+13,53,15,ink,a-26,true);
                     if(parts.length>1)label(c,parts[1],x+13,76,14,warn,a-26,true);
                     p.setColor(warn);c.drawRect(x+14,h-10,x+36,h-7,p);
@@ -68,7 +77,13 @@ final class CivicTiles extends View {
                     float y=start+(h-start-6)*(i+.5f)/n+5;
                     p.setColor(i<2?warn:Main.MUTED);
                     if(id==3)c.drawRect(18,y-13,21,y+5,p);else c.drawCircle(20,y-5,3,p);
-                    label(c,pair[0],33,y,16,ink,w*.59f,id==5);
+                    int left=33;
+                    if(id==3 || id==6){
+                        String[] glyphs={"verified_user","air","oil_barrel","local_car_wash"};
+                        icon(c,host.asset("ic/"+glyphs[i]+".png"),30,y-15,17);
+                        left=56;
+                    }
+                    label(c,pair[0],left,y,15,ink,w*.50f,id==5);
                     p.setTextAlign(Paint.Align.RIGHT);
                     if(pair.length>1)label(c,pair[1],w-15,y,16,i<2?warn:sub,w*.28f,true);
                     p.setTextAlign(Paint.Align.LEFT);
@@ -86,6 +101,8 @@ final class CivicTiles extends View {
             icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),wide?w-58:18,wide?16:22,wide?34:46);
             label(c,Math.round(n.temp)+"°",wide?16:79,y,sz,ink,95,true);
             label(c,I18n.t(Weather.describe(n.code)),wide?w*.49f:80,wide?y+3:y+26,15,ink,wide?w*.46f:w-91,false);
+            if(!wide && n.today()!=null)
+                label(c,Math.round(n.today().hi)+"° · "+Math.round(n.today().lo)+"°",w-94,41,14,sub,80,true);
             int count=Math.min(id==3?6:3,n.hours.size());
             if(wide)for(int i=0;i<count;i++){
                 Weather.Hour hour=n.hours.get(i);
