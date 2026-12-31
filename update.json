@@ -1,5 +1,5 @@
 {
-  "version": "2.62.0",
-  "notes": "Estadísticas de conducción e historial de diez viajes. Diagnóstico Civic con 52 códigos, lecturas en vivo y guía sin conexión. Foto del Civic incluida. El nuevo historial empieza desde cero.",
-  "sha256": "ab3965419ca13e9777321b6a25ce9cbfae00a686394514eb0e785b34ff3b5423"
+  "version": "2.63.0",
+  "notes": "Identificación local del Civic por VIN, selección de perfil R18 y 5AT, muestras sincronizadas y calibración del consumo entre llenados. Consulta Ajustes → Tu vehículo.",
+  "sha256": "daca6c1034f8ac98990d07e9acf5b5daf4339c999687f362b159fa9f907df59f"
 }

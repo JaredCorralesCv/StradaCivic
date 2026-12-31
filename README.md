@@ -4,6 +4,10 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.63.0
+
+En **Ajustes → Tu vehículo → Identificación por VIN** se muestra el perfil obtenido de la ECU. En **Rendimiento de gasolina** puedes consultar la fuente del cálculo y calibrar entre llenados. [Guía de identificación y verificación del consumo](VIN-CONSUMO.md).
+
 ## Novedades de 2.62.0
 
 - **Ajustes → Tu vehículo → Estadísticas de conducción** muestra el tiempo en marcha, ralentí, consumo, máximos, distribución por marcha y diez viajes anteriores. El historial comienza con esta versión.

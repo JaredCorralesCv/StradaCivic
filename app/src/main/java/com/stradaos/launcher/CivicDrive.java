@@ -36,23 +36,6 @@ final class CivicDrive {
         return shown;
     }
 
-    static float fuel(float rpm, float speed, float direct, float maf, float absolute, float map,
-                      float temp, float throttle, float load, float system, float lambda, float liters) {
-        if (rpm < 100) return 0;
-        if (direct >= 0) return direct;
-        if (throttle < 16 && ((system == 4 && speed > 15 && rpm > 1100) ||
-                (Float.isNaN(system) && speed > 20 && rpm > 1300 && load < 12))) return 0;
-        if (!(maf > 0)) {
-            if (absolute > 0) maf = absolute * .01184f * liters * rpm / 120;
-            else if (map > 5) {
-                if (!(temp >= -40 && temp <= 120)) temp = 30;
-                maf = map * rpm * liters * .85f / (34.446f * (temp + 273.15f));
-            } else return Float.NaN;
-        }
-        if (!(lambda >= .7f && lambda <= 1.3f)) lambda = 1;
-        return maf * 3600 / (14.7f * lambda * 745);
-    }
-
     static final class Delay {
         private int pending, active;
         private long since, last;

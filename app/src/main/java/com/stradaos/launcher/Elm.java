@@ -511,6 +511,7 @@ public class Elm {
      */
     static Float value(int pid, byte[] b) {
         if (b == null || b.length == 0) return null;
+        if (b.length<2 && (pid==0x0C || pid==0x10 || pid==0x43 || pid==0x44 || pid==0x5E)) return null;
         int a = b[0] & 0xFF, c = b.length > 1 ? b[1] & 0xFF : 0;
         switch (pid) {
             case 0x04: case 0x11: case 0x2E: case 0x2F: case 0x45: case 0x47: case 0x49: case 0x4A: case 0x4C:
@@ -640,22 +641,7 @@ public class Elm {
 
     /** VIN (modo 09 PID 02); null si el auto no lo entrega (muchos anteriores a 2008). */
     String vin() throws IOException {
-        String r = cmd("0902", 5000);
-        StringBuilder hex = new StringBuilder();
-        boolean frames = r.indexOf(':') > 0;   // CAN: tramas «0:…» que se juntan; sin CAN: una línea por trozo
-        for (String line : r.split("[\r\n]+")) {
-            if (frames && line.indexOf(':') < 0) continue;      // la primera línea es el largo total
-            String l = (frames ? line.substring(line.indexOf(':') + 1) : line).replaceAll("[^0-9A-F]", "");
-            if (l.startsWith("4902")) l = l.length() >= 6 ? l.substring(6) : "";   // «49 02» + nº de mensaje
-            hex.append(l);
-        }
-        StringBuilder vin = new StringBuilder();
-        for (int i = 0; i + 2 <= hex.length(); i += 2) {
-            int ch = Integer.parseInt(hex.substring(i, i + 2), 16);
-            if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z')) vin.append((char) ch);
-        }
-        String v = vin.toString();
-        return v.length() >= 17 ? v.substring(v.length() - 17) : null;
+        return CivicVin.parse(cmd("0902", 5000));
     }
 
     /** Bytes de datos de cada línea que trae «modo PID» (una por computador). */

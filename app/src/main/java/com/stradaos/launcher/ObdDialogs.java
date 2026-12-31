@@ -393,6 +393,34 @@ class ObdDialogs {
 
     // ───────────────────────── códigos ─────────────────────────
 
+    void fillTank(String key) {
+        askText("Kilómetros del parcial desde el último lleno", "", "Ej. 384,5", distance -> {
+            try {
+                double km=Double.parseDouble(distance.trim().replace(',','.'));
+                if (!(km>=100 && km<5000)) { toast("Revisa la distancia. Se requieren al menos 100 km."); return; }
+                askText("Litros repuestos en total, incluido este lleno", "", "Ej. 32,40", liters -> {
+                    try {
+                        double fill=Double.parseDouble(liters.trim().replace(',','.'));
+                        String problem=Obd.tankSnapshot().problem(km,fill);
+                        if (problem!=null) { toast(problem); return; }
+                        confirmTank(key,"finish",km,fill);
+                    } catch (NumberFormatException ex) { toast("Revisa los litros"); }
+                });
+            } catch (NumberFormatException ex) { toast("Revisa los kilómetros"); }
+        });
+    }
+
+    void confirmTank(String key,String action,double km,double fill) {
+        String msg="reset".equals(action) ? "Se borrarán los factores y el registro de este tanque." :
+            "begin".equals(action) ? "Sustituye el intervalo actual. Confirma que acabas de llenar el tanque y reinicia el parcial del tablero." :
+            String.format(Locale.US,"%.1f km / %.2f L = %.2f km/L. Se aplicará la corrección a futuras lecturas de la misma fuente. Reinicia el parcial del tablero.",km,fill,km/fill);
+        tb().raw().wide().setTitle("Calibración de gasolina").setMessage(msg+" Se cerrará el viaje en curso.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(dialog,index) -> {
+                String error=Obd.calibrate(key,action,km,fill);
+                if (error!=null) toast(error); else { toast("Registro actualizado"); done(); }
+            }).show();
+    }
+
     void searchCivic() {
         askText("Consultar código OBD", "", "P0301", input -> {
             String code = CivicCodes.normalize(input);
@@ -412,8 +440,8 @@ class ObdDialogs {
             m.append(stored && pending ? "Confirmado y pendiente" : stored ? "Confirmado" : "Pendiente");
         }
         m.append("\n\n");
-        CivicCodes honda = CivicCodes.all.get(code);
-        if (honda != null) m.append("Civic 2008 · R18 / 5AT\n");
+        CivicCodes honda = stored || pending ? Obd.civicCode(code) : CivicCodes.all.get(code);
+        if (honda != null) m.append(stored || pending ? Obd.profile.summary()+"\n" : "Referencia Civic 2008 · R18 / 5AT\n");
         else m.append(DtcInfo.system(code)).append("\n\n");
         if (honda != null && !honda.title.equals(e.es)) m.append(honda.title).append("\n").append(honda.check).append("\n\n");
         if (e.es != null) m.append(e.es).append("\n\n").append(I18n.t("Qué hacer")).append(": ").append(e.advice).append("\n\n");
@@ -662,7 +690,7 @@ class ObdDialogs {
             String.format(Locale.US, "%.1f", prefs.getFloat("obd_displacement", 1.8f)), "1.8", new TextCb() { public void on(String v) {
                 try {
                     float n = Float.parseFloat(v.trim().replace(',', '.'));
-                    if (n < 0.5f || n > 8f) { toast("Escribe un número entre 0,5 y 8"); return; }
+                    if (!(n >= 0.5f && n <= 8f)) { toast("Escribe un número entre 0,5 y 8"); return; }
                     prefs.edit().putFloat("obd_displacement", n).apply();
                     done();
                 } catch (Throwable e) { toast("Escribe un número"); }

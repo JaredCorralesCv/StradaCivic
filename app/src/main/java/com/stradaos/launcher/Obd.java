@@ -87,6 +87,10 @@ public class Obd {
         /** Umbrales guardados por el usuario (o los de fábrica). */
         void load(SharedPreferences p) {
             if (def == null) def = new float[]{hi1, hi2, lo1, lo2, abs1, abs2};
+            // Valores originales de Strada fuera del R18. Los ajustes manuales tienen prioridad.
+            if (this == COOLANT) { def[0]=profile.r18 ? 105 : 100; def[1]=profile.r18 ? 110 : 106; }
+            if (this == RPM) { def[0]=profile.r18 ? 6500 : 5200; def[1]=profile.r18 ? 6800 : 6000; }
+            if (this == VOLT) def[2]=profile.r18 ? 12.2f : 12.6f;
             enabled = p.getBoolean("obd_alert_" + key, true);
             hi1 = p.getFloat("obd_thr_" + key + "_hi1", def[0]); hi2 = p.getFloat("obd_thr_" + key + "_hi2", def[1]);
             lo1 = p.getFloat("obd_thr_" + key + "_lo1", def[2]); lo2 = p.getFloat("obd_thr_" + key + "_lo2", def[3]);
@@ -196,7 +200,7 @@ public class Obd {
     static final Sensor FUEL = new Sensor("fuel", "Combustible", "%", 0x2F, false, 0, 100).low(15, 8).hold(30);
     static final Sensor STFT = new Sensor("stft", "Mezcla corta", "%", 0x06, false, -30, 30).abs(15, 25).hold(30);
     static final Sensor LTFT = new Sensor("ltft", "Mezcla larga", "%", 0x07, false, -30, 30).abs(10, 20).hold(60);
-    static final Sensor MAF = new Sensor("maf", "Flujo de aire", "g/s", 0x10, false, 0, 150);
+    static final Sensor MAF = new Sensor("maf", "Flujo de aire", "g/s", 0x10, true, 0, 150);
     /** Presión absoluta del múltiple: la usan los motores sin MAF, como muchos Kia/Hyundai 2.4. */
     static final Sensor MAP = new Sensor("map", "Presión del múltiple", "kPa", 0x0B, true, 0, 255);
     /** Consumo que entrega el propio auto (PID 5E), si lo tiene. */
@@ -217,7 +221,7 @@ public class Obd {
     static final Sensor CAT1 = new Sensor("cat1", "Catalizador banco 1", "°C", 0x3C, false, -40, 1000);
     static final Sensor CAT2 = new Sensor("cat2", "Catalizador banco 1 sensor 2", "°C", 0x3E, false, -40, 1000);
     static final Sensor ABS_LOAD = new Sensor("abs_load", "Carga absoluta", "%", 0x43, true, 0, 100);
-    static final Sensor LAMBDA = new Sensor("lambda", "Mezcla comandada", "λ", 0x44, false, 0.5f, 1.5f).dec();
+    static final Sensor LAMBDA = new Sensor("lambda", "Mezcla comandada", "λ", 0x44, true, 0.5f, 1.5f).dec();
     static final Sensor THROTTLE_REL = new Sensor("throttle_rel", "Acelerador relativo", "%", 0x45, false, 0, 100);
     static final Sensor THROTTLE_B = new Sensor("throttle_b", "Acelerador B", "%", 0x47, false, 0, 100);
     static final Sensor PEDAL_D = new Sensor("pedal_d", "Pedal D", "%", 0x49, false, 0, 100);
@@ -312,6 +316,11 @@ public class Obd {
     static volatile int status = OFF;
     static volatile String statusMsg = "";
     static volatile String adapterInfo = "", vin;
+    static volatile CivicVin profile = CivicVin.DEFAULT;
+    static CivicCodes civicCode(String code) {
+        CivicVin p = profile;
+        return p.r18 && (p.automatic || !(code.startsWith("P07") || code.startsWith("P08"))) ? CivicCodes.all.get(code) : null;
+    }
     static volatile boolean mil;
     static volatile List<String> dtcs = new ArrayList<String>(), pending = new ArrayList<String>();
     static final List<Alert> alerts = new ArrayList<Alert>();
@@ -635,6 +644,8 @@ public class Obd {
         while (alive(g)) {
             beat();
             status = CONNECTING;
+            vin = null;
+            profile = CivicVin.DEFAULT;
             statusMsg = "Conectando con el escáner…";
             changed();
             final Elm elm = new Elm();      // el de este ciclo: uno viejo no debe cerrar el del nuevo
@@ -657,6 +668,14 @@ public class Obd {
                     elm.multi = false;
                     log("lectura de a un dato: este escáner no entiende varios datos por consulta");
                 }
+                String id = null;
+                boolean simulated = "demo".equals(addr);
+                if (!simulated) try { id = elm.vin(); } catch (java.io.IOException ignored) { }
+                if (!alive(g)) break;
+                profile = simulated ? CivicVin.DEMO : CivicVin.decode(id);
+                vin = profile.vin;
+                loadTank(addr);
+                reloadPrefs(app);
                 status = LIVE;
                 statusMsg = "Conectado";
                 fails = 0;
@@ -665,7 +684,6 @@ public class Obd {
                 wasLive = true;
                 liveAt = android.os.SystemClock.elapsedRealtime();
                 changed();
-                try { vin = elm.vin(); } catch (Throwable ignored) { }
                 poll(g);
             } catch (Throwable t) {
                 if (!alive(g)) break;
@@ -697,6 +715,7 @@ public class Obd {
                 }
                 changed();
             } finally {
+                synchronized (TRIP) { if (alive(g)) tripSave(); }
                 elm.close();
             }
             if (!alive(g)) break;
@@ -708,9 +727,11 @@ public class Obd {
     private static void poll(int g) throws java.io.IOException {
         int round = 0, empty = 0;
         CivicDrive drive = new CivicDrive();
+        CivicFuel.Display display = new CivicFuel.Display();
         SharedPreferences p = prefs(app);
         boolean demo = "demo".equals(addrNow);
-        if (!demo) for (int i=0; i<5; i++) drive.setRatio(i, p.getFloat("civic_at5_" + i, CivicDrive.BASE[i]));
+        String ratioKey="civic_at5_"+p.getString("trip_owner","")+"_";
+        if (!demo && profile.automatic) for (int i=0; i<5; i++) drive.setRatio(i, p.getFloat(ratioKey+i, CivicDrive.BASE[i]));
         long saved = android.os.SystemClock.elapsedRealtime();
         for (Sensor s : ALL) {
             if (s != AVG) s.value = Float.NaN;
@@ -740,36 +761,45 @@ public class Obd {
                 Float v = read(s);
                 if (v != null) { s.push(v); got++; }
             }
-            // consumo: el dato del auto (PID 5E), el MAF o, en los Kia/Hyundai sin MAF, la presión del múltiple
+            // Usar únicamente muestras del ciclo actual para las señales rápidas.
             // con el motor apagado los sensores conservan su última lectura: si se sigue sumando, el viaje gasta gasolina que no existe
             // y nunca llega a estar 30 minutos sin datos para empezar de cero
             long tick = android.os.SystemClock.elapsedRealtime();
             float rpm = fresh(RPM, tick, 5000), speed = fresh(SPEED, tick, 5000);
             boolean engine = got > 1 && rpm > 200;
-            int gear = drive.gear(engine ? rpm : 0, speed, fresh(THROTTLE, tick, 5000), tick);
+            int gear = profile.automatic ? drive.gear(engine ? rpm : 0, speed, fresh(THROTTLE, tick, 5000), tick) : 0;
             if (gear > 0) GEAR.push(gear); else GEAR.value = Float.NaN;
-            if (!demo && tick-saved >= 60000) {
+            if (!demo && profile.automatic && tick-saved >= 60000) {
                 SharedPreferences.Editor editor = p.edit();
-                for (int i=0; i<5; i++) editor.putFloat("civic_at5_" + i, drive.ratios[i]);
+                for (int i=0; i<5; i++) editor.putFloat(ratioKey+i, drive.ratios[i]);
                 editor.apply();
                 saved = tick;
             }
-            float lph = engine ? fuelRateLph() : Float.NaN;
-            if (Float.isNaN(lph)) {
-                if (got > 1 && rpm <= 200) FUEL_H.push(0); else FUEL_H.value = Float.NaN;   // motor parado con el contacto puesto: no gasta (quedaba el último valor)
+            float tripSpeed = SPEED.at >= t0Elapsed && tick-SPEED.at <= 2000 ? speed : Float.NaN;
+            boolean runningNow = engine && RPM.at >= t0Elapsed && tick-RPM.at <= 2000 && rpm>300;
+            CivicFuel sample = runningNow ? fuelSample(t0Elapsed,tick,rpm,tripSpeed) : CivicFuel.MISSING;
+            float lph;
+            synchronized (TRIP) {
+                if (!alive(g)) return;
+                float factor = tank.factor(sample.source);
+                lph = sample.rate * factor;
+                fuelLabel = CivicFuel.NAMES[sample.source] + sample.note +
+                    (tank.baseline[sample.source]>0 ? " · calibrado" : "");
+                if (runningNow) tank.add(tick,tripSpeed,sample);
+                else tank.pause();
             }
-            if (!(speed >= 3) || Float.isNaN(lph)) CONSUMPTION.value = Float.NaN;
-            if (!Float.isNaN(lph)) {
-                FUEL_H.push(lph);
-                if (speed >= 3) CONSUMPTION.push(lph / speed * 100f);
-            }
+            if (!Float.isNaN(lph)) FUEL_H.push(lph);
+            else if (got>1 && RPM.at>=t0Elapsed && rpm<=200) FUEL_H.push(0);
+            else FUEL_H.value=Float.NaN;
+            float consumption = display.consumption(tick,tripSpeed,lph,sample.source);
+            if (Float.isNaN(consumption)) CONSUMPTION.value=Float.NaN;
+            else CONSUMPTION.push(consumption);
             // de a dos por vuelta, el resto de los datos que el auto entrega (para «Todos los datos»); con la lectura
             // agrupada, de a seis una de cada cuatro vueltas
             if (!grouped) readExtra(round);
             else if (round % 4 == 0) readExtraGrouped();
             if (!demo) trackDistance();
-            tripUpdate(g, tick, engine && RPM.at >= t0Elapsed ? rpm : 0,
-                SPEED.at >= t0Elapsed ? speed : Float.NaN, lph, gear);
+            tripUpdate(g,tick,runningNow ? rpm : 0,tripSpeed,lph,gear);
             round++;
             if (got <= 1) {                       // solo responde el voltaje: contacto apagado
                 if (++empty == 3) { status = WAITING; statusMsg = "Esperando al auto (¿contacto apagado?)"; changed(); }
@@ -836,6 +866,8 @@ public class Obd {
     private static void tripLoad() {
         synchronized (TRIP) {
             SharedPreferences p = prefs(app);
+            tankKey=null;
+            tank=new CivicFuel.Tank();
             tripDemo = "demo".equals(p.getString("obd_addr", "demo"));
             trip = tripDemo ? new CivicTrip() : CivicTrip.unpack(p.getString(CURRENT, ""));
             loaded = true;
@@ -864,11 +896,61 @@ public class Obd {
         AVG.pushes++;
     }
 
-    private static void tripPause() { synchronized (TRIP) { trip.pause(); } }
+    private static CivicFuel.Tank tank = new CivicFuel.Tank();
+    private static String tankKey;
+    static volatile String fuelLabel = "Sin lectura";
+
+    private static void loadTank(String addr) {
+        synchronized (TRIP) {
+            String identity = vin!=null ? vin : "adapter-"+addr;
+            // Separa calibraciones sin escribir el identificador en las preferencias.
+            String owner=java.util.UUID.nameUUIDFromBytes(identity.getBytes(java.nio.charset.Charset.forName("US-ASCII"))).toString();
+            tankKey = tripDemo || !profile.r18 ? null : "fuel_v1_"+owner;
+            if (!tripDemo) {
+                SharedPreferences prefs=prefs(app);
+                if (!owner.equals(prefs.getString("trip_owner","")) && trip.start>0) finishTrip(prefs);
+                prefs.edit().putString("trip_owner",owner).apply();
+            }
+            tank = tankKey == null ? new CivicFuel.Tank() : CivicFuel.Tank.load(prefs(app).getString(tankKey,""));
+            fuelLabel="Sin lectura";
+        }
+    }
+
+    static String tankId() {
+        synchronized (TRIP) { return status==LIVE && !tripDemo ? tankKey : null; }
+    }
+    static String tankProgress() {
+        synchronized (TRIP) { return String.format(Locale.US,"%.1f km · %.2f L",tank.km,tank.total()); }
+    }
+    static CivicFuel.Tank tankSnapshot() {
+        synchronized (TRIP) { return CivicFuel.Tank.load(tank.pack()); }
+    }
+    static String calibrate(String key, String action, double km, double fill) {
+        synchronized (TRIP) {
+            if (key==null || !key.equals(tankId()) || !running) return "Reconecta el mismo vehículo.";
+            if (!SPEED.has() || SPEED.value!=0 || android.os.SystemClock.elapsedRealtime()-SPEED.at>5000)
+                return "Estaciona el vehículo y espera una lectura de velocidad de 0 km/h.";
+            if ("reset".equals(action)) tank=new CivicFuel.Tank();
+            else if ("begin".equals(action)) tank.begin();
+            else if ("finish".equals(action)) {
+                String error=tank.problem(km,fill);
+                if (error!=null) return error;
+                tank.finish(km,fill);
+            } else return "Acción desconocida";
+            prefs(app).edit().putString(tankKey,tank.pack()).apply();
+            finishTrip(prefs(app));
+            return null;
+        }
+    }
+
+    private static void tripPause() { synchronized (TRIP) { trip.pause(); tank.pause(); } }
 
     private static void tripSave() {
-        if (loaded && !tripDemo && trip.start != 0)
-            prefs(app).edit().putString(CURRENT, trip.pack()).apply();
+        if (!loaded || tripDemo) return;
+        SharedPreferences.Editor edit = prefs(app).edit();
+        if (trip.start!=0) edit.putString(CURRENT, trip.pack());
+        if (tankKey!=null && tank.active) edit.putString(tankKey,tank.pack());
+        edit.apply();
     }
 
     private static void tripUpdate(int g, long tick, float rpm, float speed, float rate, int gear) {
@@ -877,7 +959,7 @@ public class Obd {
             long wall = System.currentTimeMillis();
             if (trip.expired(wall)) finishTrip(prefs(app));
             trip.add(tick, wall, rpm, speed, rate, gear, fresh(COOLANT,tick,5000));
-            if (trip.reliable()) AVG.push((float)(trip.liters*100/trip.km));
+            if (trip.reliable()) AVG.push((float)(trip.pairedLiters*100/trip.pairedKm));
             else AVG.value = Float.NaN;
             if (tick-savedAt >= 20000 || savedAt == 0) {
                 tripSave();
@@ -1050,14 +1132,15 @@ public class Obd {
         return now-s.at <= age ? s.value : Float.NaN;
     }
 
-    static float fuelRateLph() {
-        long now = android.os.SystemClock.elapsedRealtime();
-        return CivicDrive.fuel(fresh(RPM, now, 5000), fresh(SPEED, now, 5000),
-            fresh(FUEL_RATE, now, 5000), fresh(MAF, now, 5000), fresh(ABS_LOAD, now, 5000),
-            fresh(MAP, now, 5000), fresh(INTAKE, now, 30000), fresh(THROTTLE, now, 5000),
-            fresh(LOAD, now, 5000), fresh(SYSTEM, now, 3000), fresh(LAMBDA, now, 5000),
-            prefs(app).getFloat("obd_displacement", 1.8f));
+    private static CivicFuel fuelSample(long from, long tick, float rpm, float speed) {
+        if (!profile.r18) return CivicFuel.MISSING;
+        long window = Math.min(2000,tick-from);
+        return CivicFuel.sample(rpm, speed, fresh(FUEL_RATE,tick,window), fresh(MAF,tick,window),
+            fresh(ABS_LOAD,tick,window), fresh(MAP,tick,window), fresh(INTAKE,tick,30000),
+            fresh(THROTTLE,tick,window), fresh(LOAD,tick,window), fresh(SYSTEM,tick,window),
+            fresh(LAMBDA,tick,window), prefs(app).getFloat("obd_displacement",1.8f));
     }
+
     private static Float read(Sensor s) throws java.io.IOException {
         if (s.calc()) return null;                            // calculados, no se le piden al auto
         if (s.pid < 0) {
@@ -1109,7 +1192,8 @@ public class Obd {
             // el voltaje bajo con el motor apagado es normal; la mezcla solo cuenta con el motor caliente
             // con menos de 6 V el escáner ni prendería: es una lectura falsa (al poner el contacto decía «0,0 V» y avisaba cada 20 s)
             if (s == VOLT && s.value < 6f) raw = OK;
-            if (s == VOLT || s == COOLANT || s == RPM) {
+            if (!profile.r18 && s == VOLT && !engineOn && s.value > 11.8f) raw = OK;
+            if (profile.r18 && (s == VOLT || s == COOLANT || s == RPM)) {
                 long tick = android.os.SystemClock.elapsedRealtime();
                 float rpm = fresh(RPM, tick, 5000);
                 boolean low = s == VOLT && s.value <= s.lo1;
@@ -1149,6 +1233,7 @@ public class Obd {
             if (s.badSince == 0) s.badSince = now;
             // detenido o en un trancón la admisión sube unos segundos y vuelve a bajar: ahí se espera más (PR #166)
             int hold = s == INTAKE && SPEED.has() && SPEED.value < 10 ? Math.max(s.holdS, 45) : s.holdS;
+            if (!profile.r18 && (s == COOLANT || s == RPM)) hold = s == COOLANT ? 3 : 2;
             if (now - s.badSince < hold * 1000L) continue;
             s.level = raw;
             Alert a = raise(s.key, raw, title(s, raw), advice(s, raw), s.own);
@@ -1182,9 +1267,9 @@ public class Obd {
 
     /** Qué hacer, en español (se traduce al mostrarlo). */
     private static String advice(Sensor s, int lvl) {
-        if (s == COOLANT) return lvl == CRIT
+        if (s == COOLANT) return (lvl == CRIT
             ? "Detente en un lugar seguro y apaga el motor. No abras la tapa del radiador en caliente. Espera que enfríe y revisa el nivel de refrigerante, el electroventilador y la correa."
-            : "Baja la exigencia: usa una marcha más baja, apaga el aire acondicionado y, si sigue subiendo, pon la calefacción al máximo y busca dónde parar.";
+            : "Baja la exigencia: usa una marcha más baja, apaga el aire acondicionado y, si sigue subiendo, pon la calefacción al máximo y busca dónde parar.") + (profile.bulletin ? " Si hay pérdida de refrigerante, consulta el boletín Honda 10-048 por VIN." : "");
         if (s == VOLT && s.value < 12.2f && RPM.value < 100) return "Batería baja con el motor apagado. Puede costar arrancar.";
         if (s == VOLT) return s.value > 14.9f
             ? "El alternador está cargando de más y puede dañar la batería. Revísalo pronto."

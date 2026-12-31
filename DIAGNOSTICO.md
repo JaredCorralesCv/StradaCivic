@@ -28,6 +28,6 @@ El [boletín 10-048 de American Honda](https://static.nhtsa.gov/odi/tsbs/2014/MC
 
 ## Estadísticas
 
-Se integran intervalos de hasta cinco segundos con RPM del motor superiores a 300. El ralentí usa una velocidad media inferior a 1 km/h. Se separan los intervalos sin velocidad o caudal. El rendimiento requiere al menos 300 m, litros positivos y 90 % de cobertura en ambos datos. El porcentaje de cobertura se calcula sobre tiempo observado con motor encendido. Los tiempos por marcha solo cuentan estimaciones disponibles.
+Se integran intervalos de hasta cinco segundos con RPM del motor superiores a 300. El ralentí usa una velocidad media inferior a 1 km/h. Se separan los intervalos sin velocidad o caudal. El rendimiento requiere al menos 300 m, litros positivos y 90 % de cobertura simultánea de ambos datos desde la versión 2.63.0. El porcentaje de cobertura se calcula sobre tiempo observado con motor encendido. Los tiempos por marcha solo cuentan estimaciones disponibles.
 
-Los últimos diez viajes terminados se guardan localmente sin trayectorias ni VIN. Se cierra el viaje tras 30 minutos sin motor al volver a recibir datos, o manualmente. La versión anterior solo guardaba distancia y litros, por lo que el nuevo registro comienza desde cero.
+Los últimos diez viajes terminados se guardan localmente sin trayectorias ni VIN. Se cierra el viaje tras 30 minutos sin motor al volver a recibir datos, o manualmente. Al pasar de 2.62 a 2.63 se archiva el viaje en curso al identificar el vehículo. Se conservan los resúmenes anteriores. Un registro antiguo sin información suficiente sobre intervalos simultáneos puede mostrar el promedio en blanco.

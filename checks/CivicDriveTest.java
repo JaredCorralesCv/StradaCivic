@@ -22,12 +22,12 @@ public class CivicDriveTest {
         assert d.ratios[4] > 19.6f;
         assert d.gear(800, 0, 0, 11100) == 0;
         assert d.gear(N, 80, 10, 11200) == 0;
-        near(CivicDrive.fuel(2000,80,0,10,30,45,25,20,45,2,1,1.8f), 0);
-        near(CivicDrive.fuel(2000,80,N,10,30,45,25,20,45,2,1,1.8f), 36000f/14.7f/745);
-        near(CivicDrive.fuel(2000,80,N,N,30,45,25,20,45,2,1,1.8f), 10.656f*3600/14.7f/745);
-        near(CivicDrive.fuel(2000,80,N,N,N,45,25,20,45,2,1,1.8f), 45f*2000*1.8f*.85f/34.446f/298.15f*3600/14.7f/745);
-        near(CivicDrive.fuel(2000,80,N,10,30,45,25,10,45,4,1,1.8f), 0);
-        assert Float.isNaN(CivicDrive.fuel(2000,80,N,N,N,N,25,20,45,2,1,1.8f));
+        near(CivicFuel.sample(2000,80,0,10,30,45,25,10,12,4,1,1.8f).rate, 0);
+        near(CivicFuel.sample(2000,80,N,10,30,45,25,20,45,2,1,1.8f).rate, 36000f/14.7f/745);
+        near(CivicFuel.sample(2000,80,N,N,30,45,25,20,45,2,1,1.8f).rate, 10.656f*3600/14.7f/745);
+        near(CivicFuel.sample(2000,80,N,N,N,45,25,20,45,2,1,1.8f).rate, 45f*2000*1.8f*.85f/34.446f/298.15f*3600/14.7f/745);
+        near(CivicFuel.sample(2000,80,N,10,30,45,25,10,12,4,1,1.8f).rate, 0);
+        assert Float.isNaN(CivicFuel.sample(2000,80,N,N,N,N,25,20,45,2,1,1.8f).rate);
         for (int seconds : new int[]{2,10,30,120}) {
             CivicDrive.Delay delay = new CivicDrive.Delay();
             assert delay.update(1, 0, seconds, 10000) == 0;

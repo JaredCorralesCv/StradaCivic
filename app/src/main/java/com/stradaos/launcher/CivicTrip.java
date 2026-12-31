@@ -9,6 +9,8 @@ final class CivicTrip {
     double km, liters, idleLiters;
     float maxSpeed, maxRpm, hottest = Float.NaN;
     final long[] gears = new long[5];
+    private long pairedTime;
+    double pairedKm,pairedLiters;
     private long prev = -1;
     private float prevSpeed, prevRate;
 
@@ -41,6 +43,11 @@ final class CivicTrip {
             if (!Float.isNaN(rate + prevRate)) {
                 double used = (rate + prevRate) * .5 * dt / 3600000;
                 liters += used;
+                if (validSpeed) {
+                    pairedTime+=dt;
+                    pairedKm+=(speed+prevSpeed)*.5*dt/3600000;
+                    pairedLiters+=used;
+                }
                 if (stopped) idleLiters += used;
                 fuelTime += dt;
             }
@@ -50,7 +57,7 @@ final class CivicTrip {
         prev = tick;
     }
 
-    boolean reliable() { return running > 0 && fuelTime >= running*.9 && speedTime >= running*.9 && liters > 0 && km >= .3; }
+    boolean reliable() { return running > 0 && pairedTime >= running*.9 && pairedLiters > 0 && pairedKm >= .3 && pairedKm/pairedLiters < 99.9; }
 
     String pack() {
         StringBuilder b = new StringBuilder();
@@ -58,13 +65,13 @@ final class CivicTrip {
         b.append(km).append(',').append(liters).append(',').append(idleLiters).append(',')
             .append(maxSpeed).append(',').append(maxRpm).append(',').append(hottest);
         for (long g : gears) b.append(',').append(g);
-        return b.toString();
+        return b.append(',').append(pairedTime).append(',').append(pairedKm).append(',').append(pairedLiters).toString();
     }
 
     static CivicTrip unpack(String data) {
         CivicTrip t = new CivicTrip();
         String[] a = data.split(",");
-        if (a.length != 18) return t;
+        if (a.length != 18 && a.length != 21) return t;
         try {
             t.start = Long.parseLong(a[0]); t.last = Long.parseLong(a[1]);
             t.running = Long.parseLong(a[2]); t.moving = Long.parseLong(a[3]); t.idle = Long.parseLong(a[4]);
@@ -72,6 +79,15 @@ final class CivicTrip {
             t.km = Double.parseDouble(a[7]); t.liters = Double.parseDouble(a[8]); t.idleLiters = Double.parseDouble(a[9]);
             t.maxSpeed = Float.parseFloat(a[10]); t.maxRpm = Float.parseFloat(a[11]); t.hottest = Float.parseFloat(a[12]);
             for (int i=0; i<5; i++) t.gears[i] = Long.parseLong(a[13+i]);
+            if (a.length==21) {
+                t.pairedTime=Long.parseLong(a[18]);
+                t.pairedKm=Double.parseDouble(a[19]);
+                t.pairedLiters=Double.parseDouble(a[20]);
+            } else if (t.fuelTime==t.running && t.speedTime==t.running) {
+                t.pairedTime=t.running;
+                t.pairedKm=t.km;
+                t.pairedLiters=t.liters;
+            }
             return t;
         } catch (NumberFormatException e) { return new CivicTrip(); }
     }
@@ -89,11 +105,12 @@ final class CivicTrip {
             case "idle": return speedTime > 0 ? duration(idle) + " · " + Math.round(idle*100.0/speedTime) + "%" : "—";
             case "fuel": return fuelTime > 0 ? String.format(Locale.US,"%.2f L", liters) : "—";
             case "stopped": return fuelTime > 0 && speedTime > 0 ? String.format(Locale.US,"%.2f L", idleLiters) : "—";
-            case "avg": return reliable() ? String.format(Locale.US,"%.1f km/L", km/liters) : "—";
+            case "avg": return reliable() ? String.format(Locale.US,"%.1f km/L", pairedKm/pairedLiters) : "—";
             case "mean": return speedTime > 0 ? String.format(Locale.US,"%.1f km/h", km*3600000/speedTime) : "—";
             case "top": return speedTime > 0 ? Math.round(maxSpeed)+" km/h" : "—";
             case "rpm": return Math.round(maxRpm)+" rpm";
             case "hot": return Float.isNaN(hottest) ? "—" : Math.round(hottest)+" °C";
+            case "paired": return running==0 ? "—" : Math.round(pairedTime*100.0/running)+"%";
             case "coverage": return running == 0 ? "—" : Math.round(speedTime*100.0/running)+"% · "+Math.round(fuelTime*100.0/running)+"%";
             default:
                 if (key.matches("g[1-5]")) return duration(gears[key.charAt(1)-'1']);
