@@ -12,6 +12,11 @@ final class CivicDial extends Gauge {
     private final RectF arc = new RectF();
     private float speed;
     private boolean fix;
+    private int display=1;
+    void changeDisplay(){
+        display=display==1?0:display==0?2:1;
+        invalidate();
+    }
     CivicDial(Context ctx,float scale,int theme,boolean miles) {
         super(ctx,scale);
         this.theme=theme; this.miles=miles;
@@ -29,6 +34,12 @@ final class CivicDial extends Gauge {
         c.drawText(str,x,y,p);
     }
     @Override protected void onDraw(Canvas c) {
+        if(theme==6 && display==2){
+            p.setStyle(Paint.Style.FILL);
+            text(c,fix?String.valueOf(Math.round(speed)):"—",getWidth()/2f,getHeight()*.61f,getHeight()*.53f,Main.TEXT,true);
+            text(c,miles?"mph":"km/h",getWidth()/2f,getHeight()*.78f,getHeight()*.09f,Main.TEXT,false);
+            return;
+        }
         boolean sport=theme==5, big=theme==8, simple=theme==3;
         float z=Math.min(getWidth()/320f,getHeight()/(sport?320f:big?290f:252f));
         if(z<=0)return;
@@ -42,10 +53,11 @@ final class CivicDial extends Gauge {
         int r=sport?146:150;
         arc.set(-r,-r,r,r);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(theme==6?18:big?8:11);
+        boolean analog=theme==6 && display==1;
+        p.setStrokeWidth(analog?3:theme==6?18:big?8:11);
         p.setStrokeCap(sport?Paint.Cap.BUTT:Paint.Cap.ROUND);
-        if(!sport){p.setColor(blank); c.drawArc(arc,start,sweep,false,p);}
-        if(fix && speed>0) {
+        if(!sport){p.setColor(analog?ink:blank); c.drawArc(arc,start,sweep,false,p);}
+        if(fix && speed>0 && !analog) {
             p.setColor(accent);
             c.drawArc(arc,sport?start+sweep-(angle-start):start,angle-start,false,p);
         }
@@ -58,19 +70,20 @@ final class CivicDial extends Gauge {
             boolean major=i%2==0;
             p.setColor(major?ink:big?accent:Main.MUTED);
             p.setStrokeWidth(major?2.6f:1.5f);
-            if(theme!=6)c.drawLine(dx*135,dy*135,dx*(major?121:128),dy*(major?121:128),p);
+            if(theme!=6 || display==1)c.drawLine(dx*135,dy*135,dx*(major?121:128),dy*(major?121:128),p);
             if(major && (big || i%4==0 || v==max))
                 text(c,String.valueOf(v),dx*105,dy*105+5,theme==6?17:big?13:16,simple||sport?Main.MUTED:ink,false);
         }
         if(fix && !big){
             c.save(); c.rotate(angle);
-            p.setColor(sport?accent:ink);
+            p.setColor(sport||analog?accent:ink);
             p.setStrokeWidth(3.2f);
-            c.drawLine(sport?86:theme==6?117:0,0,simple?65:134,0,p);
+            c.drawLine(sport?86:theme==6 && display!=1?117:0,0,simple?65:134,0,p);
             c.restore();
+            if(analog){p.setColor(ink);c.drawCircle(0,0,10,p);}
         }
         String val=fix?String.valueOf(Math.round(speed)):"—", unit=miles?"mph":"km/h";
-        if(simple) text(c,val+" "+unit,0,78,20,Main.SOFT,false);
+        if(simple || theme==6 && display==1) text(c,val+" "+unit,0,78,20,Main.SOFT,false);
         else if(sport){
             p.setTextSkewX(-.17f);
             text(c,val,-20,22,66,ink,true);
@@ -93,7 +106,7 @@ final class CivicLights extends View {
         float w=getWidth(),h=getHeight();
         if(theme==6){
             java.util.Random rand=new java.util.Random(831);
-            int[] colors={0xc7ff8657,0xaaffb690,0x98719eff,0x8875ddd7,0xabffd589};
+            int[] colors={0x904089fb,0x786ac4ff,0x98719eff,0x8875ddd7,0x8575caff};
             for(int i=0;i<55;i++){
                 float x=w*rand.nextFloat(),y=h*(.28f+.8f*rand.nextFloat()),r=h*(.05f+rand.nextFloat()*.12f);
                 int color=colors[i%colors.length];
@@ -102,6 +115,8 @@ final class CivicLights extends View {
             }
         } else if(theme==5){
             float k=h/600;
+            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x9dff3506,0x00ff380c,Shader.TileMode.CLAMP));
+            c.drawCircle(w/2+38*k,220*k,160*k,p);p.setShader(null);
             RectF frame=new RectF(94*k,49*k,w-8*k,393*k);
             p.setStyle(Paint.Style.STROKE);
             for(int i=22;i>=1;i--){

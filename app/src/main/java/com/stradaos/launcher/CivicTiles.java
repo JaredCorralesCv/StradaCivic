@@ -12,11 +12,20 @@ final class CivicTiles extends View {
     final RectF box=new RectF();
     private final Main host;
     private List<String> services;
+    private int current;
+    List<Double> remaining;
+    void scroll(int dir){
+        if(services==null||services.size()<2)return;
+        current=(current+dir+services.size())%services.size();
+        invalidate();
+        setTranslationY(dir*14*scale);
+        animate().translationY(0).setDuration(220).start();
+    }
     private Weather.Now weather;
     CivicTiles(Main main,int id,float scale) {
         super(main); this.id=id; this.scale=scale; host=main;
     }
-    void tasks(List<String> rows){ services=rows; invalidate(); }
+    void tasks(List<String> rows){ services=rows; if(current>=rows.size())current=0;invalidate(); }
     void forecast(Weather.Now n){ weather=n; invalidate(); }
     private void label(Canvas c,String text,float x,float y,float size,int color,float max,boolean bold){
         p.setColor(color); p.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
@@ -39,19 +48,32 @@ final class CivicTiles extends View {
         p.setTextAlign(Paint.Align.LEFT);
         int ink=Main.TEXT, sub=Main.SOFT, warn=Main.LIGHT?0xffa65600:0xffffb438;
         if(services!=null){
-            if(id==8){
+            if(id==7){
+                for(int i=0;i<Math.min(4,services.size());i++){
+                    float top=i*100;
+                    p.setColor(Main.INNER);box.set(4,top,w-4,top+90);c.drawRoundRect(box,15,15,p);
+                    String[] pair=services.get(i).split("   ·   ",2);
+                    label(c,pair[0],17,top+34,16,ink,w-34,true);
+                    if(pair.length>1)label(c,pair[1],17,top+61,15,i<2?warn:sub,w-34,false);
+                    if(remaining!=null && i<remaining.size()){
+                        float used=1-Math.max(0,Math.min(1,remaining.get(i).floatValue()));
+                        p.setColor(0x40888888);box.set(17,top+73,w-17,top+77);c.drawRoundRect(box,2,2,p);
+                        p.setColor(i<2?warn:sub);box.right=17+(w-34)*used;c.drawRoundRect(box,2,2,p);
+                    }
+                }
+            }else if(id==8){
                 p.setTextAlign(Paint.Align.RIGHT);
                 label(c,"Próximo mantenimiento",w-14,33,15,ink,w-30,true);
                 for(int i=1;i<Math.min(3,services.size());i++){
-                    String[] row=services.get(i).split("   ·   ",2);
+                    String[] row=services.get((current+(i==1?services.size()-1:1))%services.size()).split("   ·   ",2);
                     if(row.length==2){
-                        float top=i==1?44:h-82;
+                        float top=i==1?47:h-85;
                         c.save(); c.clipRect(10,top,w-10,top+44);
-                        label(c,row[1],w-19,top+34,42,(ink&0xffffff)|0x35_000000,w-36,false);
+                        label(c,row[1],w-19,top+(i==1?35:54),64,(ink&0xffffff)|0x35_000000,w-36,false);
                         c.restore();
                     }
                 }
-                String[] parts=services.get(0).split("   ·   ",2);
+                String[] parts=services.get(current).split("   ·   ",2);
                 if(parts.length==2){
                     String[] number=parts[1].split(" ",2);
                     label(c,number[0],w-18,h*.63f,86,ink,w-38,false);
@@ -94,6 +116,21 @@ final class CivicTiles extends View {
             label(c,"Configurar clima",19,h*.68f,14,sub,w-38,false);
         } else {
             Weather.Now n=weather;
+            if(id==7){
+                icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),w/2-26,12,52);
+                p.setTextAlign(Paint.Align.CENTER);
+                label(c,Math.round(n.temp)+"°",w/2,121,49,ink,w-20,false);
+                label(c,I18n.t(Weather.describe(n.code)),w/2,155,18,sub,w-20,false);
+                for(int i=1;i<Math.min(5,n.days.size());i++){
+                    Weather.Day day=n.days.get(i);
+                    float top=178+(i-1)*59;
+                    p.setColor(Main.INNER);box.set(3,top,w-3,top+51);c.drawRoundRect(box,14,14,p);
+                    label(c,day.date==null?"+"+i:day.date.substring(Math.max(0,day.date.length()-5)),42,top+32,15,ink,65,true);
+                    icon(c,host.asset("ic/"+Weather.icon(day.code,true)+".png"),88,top+12,24);
+                    label(c,Math.round(day.hi)+"°   "+Math.round(day.lo)+"°",181,top+33,17,ink,116,true);
+                }
+                c.restore();return;
+            }
             boolean wide=id==3||id==4;
             float sz=id==3?43:id==4?29:34;
             if(wide)label(c,n.city==null?"Clima":n.city,16,23,15,sub,w*.6f,false);

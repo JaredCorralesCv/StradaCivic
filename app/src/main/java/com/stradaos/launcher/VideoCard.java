@@ -85,6 +85,7 @@ public class VideoCard extends FrameLayout {
     /** «Solo video»: el ícono de cuatro esquinas del «Solo mapa» de Aurora (hacia afuera agranda, hacia adentro vuelve). */
     private Aurora.Corners bigIcon;
     /** 0 en su tarjeta, 1 «Solo video», 2 pantalla completa. */
+    boolean fillCard;
     int mode;
     private final float s;
     /**
@@ -889,9 +890,9 @@ public class VideoCard extends FrameLayout {
         int cw = getWidth(), ch = getHeight();
         if (cw <= 0 || ch <= 0) return;
         int bw, bh;
-        if (mode == 1) {
+        if (mode == 1 || (mode == 0 && fillCard)) {
             bw = cw;
-            bh = Math.min(ch, Math.round(cw * hh / (float) w));
+            bh = mode == 0 && fillCard ? ch : Math.min(ch, Math.round(cw * hh / (float) w));
         } else {
             float k = Math.min(cw / (float) w, ch / (float) hh);
             bw = Math.round(w * k);
@@ -900,6 +901,7 @@ public class VideoCard extends FrameLayout {
         // el TextureView estira el video a su tamaño: se corrige para que quede con su proporción, recortado al centro
         float sx = 1, sy = 1, natH = bw * hh / (float) w;
         if (natH > bh + 1) sy = natH / bh;
+        else if (mode == 0 && fillCard && natH > 0) sx = bh / natH;
         android.graphics.Matrix m = new android.graphics.Matrix();
         m.setScale(sx, sy, bw / 2f, bh / 2f);
         texMatrix = m;

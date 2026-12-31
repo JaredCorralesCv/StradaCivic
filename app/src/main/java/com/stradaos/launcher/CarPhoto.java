@@ -295,6 +295,8 @@ public class CarPhoto {
 
     private static java.lang.ref.WeakReference<Bitmap> civic = new java.lang.ref.WeakReference<>(null);
 
+    static boolean useSedan(Context ctx){return !new File(ctx.getFilesDir(),FILE).exists() && !ctx.getSharedPreferences("launcher",0).getBoolean("civic_photo_hidden",false);}
+
     public static Bitmap load(Context ctx) {
         File f = new File(ctx.getFilesDir(), FILE);
         if (!f.exists()) {

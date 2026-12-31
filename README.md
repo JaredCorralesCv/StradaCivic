@@ -4,13 +4,26 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.64.0
+
+En Ajustes → Personalización → Temas gratis, elige un tablero horizontal. Las imágenes de la galería se grabaron a 1024 × 600 en modo oscuro y con la barra del sistema oculta. La demostración simula el recorrido, las carátulas y los datos del vehículo. En el carro se utilizan las fuentes disponibles en el dispositivo.
+
+- **Alba**. Toca el sedán para cambiar la pintura. Desliza hacia arriba o abajo para encender o apagar las luces de la ilustración. Mantén pulsado el carro para elegir tu foto.
+- **Glaciar**. Desliza hacia arriba o abajo en el panel izquierdo para ocultar o recuperar la música y el clima. También puedes tocar la flecha del mapa.
+- **Órbita**. Desliza la zona superior o toca los indicadores para cambiar entre instrumentos, mapa y video. La carátula gira durante la reproducción.
+- **Prisma**. Toca el velocímetro para cambiar entre tres vistas. Mantén pulsado para abrir el panel del vehículo.
+- **Atlas**. Usa la columna junto a la carátula para ver los servicios, el clima y el viaje. Desliza el panel hacia la izquierda para ampliar el mapa y toca la nota musical para volver.
+- **Viaje**. Desliza en los mantenimientos para recorrerlos. Usa los controles inferiores para ampliar el mapa o el video, dividir la pantalla e intercambiar los paneles.
+
+Configura los temas con el vehículo estacionado. Se mantienen los controles de seguridad del reproductor de video.
+
 ## Novedades de 2.63.3
 
 Se ajustaron los seis tableros para pantallas 1024 × 600. Las capturas se tomaron con Ajustes → Sistema → Ocultar la barra del sistema. La opción se puede cambiar en cualquier momento. Viaje muestra la altitud cuando el GPS la informa y permite abrir el reproductor de video existente. Atlas incorpora una columna de controles y Prisma ofrece acceso al panel de conexión del teléfono.
 
 ## Novedades de 2.63.2
 
-Se renovaron los seis tableros horizontales. Las capturas de la galería usan datos de demostración en un emulador de 1024 × 600. Para ver los mismos colores, elige modo claro en Alba y Glaciar y oscuro en los demás. Cada tarjeta usa tus datos y la carátula de tu reproductor cuando están disponibles.
+Se renovaron los seis tableros horizontales. Las capturas de la galería usan datos de demostración en un emulador de 1024 × 600. Cada tarjeta usa tus datos y la carátula de tu reproductor cuando están disponibles.
 
 | Alba | Glaciar |
 |---|---|

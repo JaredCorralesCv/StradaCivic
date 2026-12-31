@@ -1,5 +1,5 @@
 {
-  "version": "2.63.3",
-  "notes": "Se ajustaron los seis tableros horizontales. Nuevos controles en Atlas, conexión en Prisma, video y altitud GPS en Viaje. Para obtener las proporciones de las capturas activa Ocultar la barra del sistema.",
-  "sha256": "1d6df26d0a67ffcb87430dcf718b8db870abf0082d8badff0d7be74a766be961"
+  "version": "2.64.0",
+  "notes": "Seis tableros interactivos. Luces y pintura en Alba, tarjetas plegables en Glaciar, carrusel en Órbita, tres velocímetros en Prisma, clima y servicios en Atlas y pantalla dividida en Viaje. Elige el tema en Ajustes → Personalización → Temas gratis.",
+  "sha256": "c68cd25de64d6e19ce4d160a3b5c568d2aaae9a0348aafa1f4a1e984f229aa80"
 }

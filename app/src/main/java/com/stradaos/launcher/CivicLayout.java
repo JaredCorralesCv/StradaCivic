@@ -8,11 +8,11 @@ import java.util.ArrayList;
 /** Coordenadas compartidas entre la galería y el tablero horizontal. */
 final class CivicLayout {
     static final String[] NAMES = {"", "Pulso", "Brisa", "Alba", "Glaciar", "Órbita", "Prisma", "Atlas", "Viaje"};
-    static final int[] BASE = {0,0,0,0xff242936,0xff132737,0xff100e12,0xff101933,0xff0b1320,0xff09152c};
-    static final int[] TILE = {0,0,0,0xff303747,0xff203846,0xff1b1b22,0xff293449,0xff192232,0xff1b2b45};
+    static final int[] BASE = {0,0,0,0xff0c0e10,0xff132737,0xff0c0d10,0xff101933,0xff0b1320,0xff09152c};
+    static final int[] TILE = {0,0,0,0xff191b1d,0xff11191d,0xff15161a,0xff293449,0xff192232,0xff1b2b45};
     static final int[] ACCENT = {0,0,0,0xffff9436,0xff409be9,0xffff3814,0xffff7957,0xfff94d30,0xffff5735};
     static final int MAP=0, DIAL=1, PHOTO=2, SPEED=3, MUSIC=4, WEATHER=5, SERVICE=6, DOCK=7,
-        CLOCK=8, TRIP=9, CENTER=10, SWITCH=11;
+        CLOCK=8, TRIP=9, CENTER=10, SWITCH=11, VIDEO=12, SUMMARY=13;
     static final class Tile {
         final int type;
         final float x,y,w,h;
@@ -22,12 +22,12 @@ final class CivicLayout {
     }
     final ArrayList<Tile> tiles = new ArrayList<>();
     private void add(int type,float x,float y,float w,float h) { tiles.add(new Tile(type,x,y,w,h)); }
-    CivicLayout(int id, float extra, boolean map) {
+    CivicLayout(int id, float extra, boolean map,int orbit,int trip,boolean video,boolean swap) {
         switch(id) {
             case 3:
                 add(MAP,310,48,372+extra,393);
+                add(PHOTO,12,82,286,498);
                 add(DIAL,12,23,286,176);
-                add(PHOTO,12,238,286,342);
                 add(WEATHER,694+extra,48,318,210);
                 add(SERVICE,694+extra,270,318,171);
                 add(MUSIC,310,453,702+extra,74);
@@ -43,10 +43,13 @@ final class CivicLayout {
                 add(WEATHER,810+extra,438,188,136);
                 break;
             case 5:
-                add(MAP,697+extra,70,301,301);
+                if(orbit==0)add(MAP,697+extra,70,301,301);
+                else add(orbit==1?MAP:VIDEO,100,57,910+extra,330);
                 add(DOCK,12,62,74,526);
-                add(DIAL,115,70,301,301);
-                add(CENTER,491+extra/2,161,118,118);
+                if(orbit==0){
+                    add(DIAL,115,70,301,301);
+                    add(CENTER,491+extra/2,161,118,118);
+                }
                 add(MUSIC,100,406,448+extra/2,182);
                 add(SERVICE,560+extra/2,406,452+extra/2,182);
                 break;
@@ -66,6 +69,18 @@ final class CivicLayout {
                 add(SPEED,528+extra/2,520,384,65);
                 break;
             case 8:
+                if(trip==2){
+                    float half=(990+extra)/2;
+                    add(SUMMARY,12,10,1000+extra,106);
+                    add(MAP,swap?22+half:12,128,half,395);
+                    add(VIDEO,swap?12:22+half,128,half,395);
+                }else if(trip==1){
+                    add(CLOCK,12,8,282,96);
+                    add(DIAL,12,109,282,204);
+                    add(TRIP,12,319,282,104);
+                    add(MUSIC,12,429,282,94);
+                    add(video?VIDEO:MAP,305,12,707+extra,511);
+                }else{
                 add(CLOCK,14,20,278,142);
                 add(TRIP,12,308,280,218);
                 if (map) add(MAP,304,20,440+extra,380);
@@ -73,8 +88,9 @@ final class CivicLayout {
                 add(SERVICE,756+extra,41,256,278);
                 add(WEATHER,756+extra,422,256,104);
                 add(MUSIC,304,422,440+extra,104);
+                }
                 add(SWITCH,12,536,192,54);
-                add(DOCK,216,536,590+extra,54);
+                add(DOCK,216,536,426+extra,54);
                 break;
         }
     }
