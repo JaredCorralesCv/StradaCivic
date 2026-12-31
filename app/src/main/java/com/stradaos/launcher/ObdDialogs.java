@@ -393,12 +393,31 @@ class ObdDialogs {
 
     // ───────────────────────── códigos ─────────────────────────
 
+    void searchCivic() {
+        askText("Consultar código OBD", "", "P0301", input -> {
+            String code = CivicCodes.normalize(input);
+            if (code == null) toast("Escribe un código como P0301 o 0301");
+            else showCode(code);
+        });
+    }
+
     void showCode(final String code) {
         final DtcInfo.Entry e = DtcInfo.get(a, code);
         StringBuilder m = new StringBuilder();
-        m.append(DtcInfo.system(code)).append("\n\n");
+        boolean stored = Obd.dtcs.contains(code), pending = Obd.pending.contains(code);
+        boolean current = Obd.status == Obd.LIVE && Obd.lastDtcCheck > 0;
+        if (!stored && !pending) m.append("Consulta manual · sin detección asociada");
+        else {
+            if (!current || (stored && !Obd.storedOk) || (pending && !Obd.pendingOk)) m.append("Última lectura · ");
+            m.append(stored && pending ? "Confirmado y pendiente" : stored ? "Confirmado" : "Pendiente");
+        }
+        m.append("\n\n");
+        CivicCodes honda = CivicCodes.all.get(code);
+        if (honda != null) m.append("Civic 2008 · R18 / 5AT\n");
+        else m.append(DtcInfo.system(code)).append("\n\n");
+        if (honda != null && !honda.title.equals(e.es)) m.append(honda.title).append("\n").append(honda.check).append("\n\n");
         if (e.es != null) m.append(e.es).append("\n\n").append(I18n.t("Qué hacer")).append(": ").append(e.advice).append("\n\n");
-        if (e.en != null) m.append("SAE: ").append(e.en).append("\n\n");
+        if (honda == null && e.en != null) m.append("SAE: ").append(e.en).append("\n\n");
         if (Obd.freezeDone && code.equals(Obd.freezeCode) && Obd.freeze != null && !Obd.freeze.isEmpty()) {
             m.append(I18n.t("Datos del motor cuando se registró la falla")).append(":\n");
             for (java.util.Map.Entry<Integer, byte[]> f : Obd.freeze.entrySet()) {
@@ -406,9 +425,9 @@ class ObdDialogs {
                 if (v != null) m.append("· ").append(Scan.label(f.getKey())).append(": ").append(v).append('\n');
             }
             m.append('\n');
-        } else if (Obd.running() && !Obd.freezeDone) Obd.requestFreeze();
+        } else if (current && stored && Obd.storedOk && !Obd.freezeDone) { Obd.requestFreeze(); m.append("Solicitando cuadro congelado. Abre la ficha de nuevo para consultarlo.\n"); }
         if (e.ai != null) m.append(I18n.t("Explicación de la IA")).append(":\n").append(e.ai);
-        else if (e.es == null && e.en == null) m.append(I18n.t("Este código no está en la tabla sin conexión: suele ser un código propio de la marca. La IA puede explicarlo."));
+        else if (honda == null && e.es == null && e.en == null) m.append(I18n.t("Este código no está en la tabla sin conexión: suele ser un código propio de la marca. La IA puede explicarlo."));
         if (code.charAt(0) == 'B' || code.charAt(0) == 'C')
             m.append("\n\n").append(I18n.t("Ojo: los códigos de airbag, ABS y carrocería normalmente no se leen con OBD-II genérico; si aparece aquí es porque el auto lo reporta al computador del motor."));
         TB b = (TB) tb().raw().wide().setTitle(code).setMessage(m.toString().trim());

@@ -238,7 +238,7 @@ public class Obd {
     static final Sensor ODO = new Sensor("odo", "Odómetro", "km", 0xA6, false, 0, 2000000);
     /**
      * 2.52 (#105): consumo promedio del viaje, calculado con el consumo por hora y la distancia del escáner. El viaje
-     * empieza de nuevo si el auto estuvo apagado (sin datos) más de {@link #TRIP_GAP_MS}, o a mano desde Ajustes.
+     * empieza de nuevo si el auto estuvo apagado (sin datos) más de {@link CivicTrip#GAP}, o a mano desde Ajustes.
      */
     static final Sensor AVG = new Sensor("avg_cons", "Consumo promedio", "L/100 km", -4, true, 0, 30);
     static final Sensor GEAR = new Sensor("gear", "Marcha estimada", "", -5, true, 0, 5);
@@ -316,6 +316,13 @@ public class Obd {
     static volatile List<String> dtcs = new ArrayList<String>(), pending = new ArrayList<String>();
     static final List<Alert> alerts = new ArrayList<Alert>();
     static volatile long lastDtcCheck;
+    static volatile boolean storedOk, pendingOk;
+    static String codeStatus() {
+        if (status != LIVE) return "Sin conexión · últimas lecturas";
+        if (lastDtcCheck == 0) return "Esperando consulta OBD";
+        return "Confirmados " + (storedOk ? String.valueOf(dtcs.size()) : "sin verificar")
+            + " · Pendientes " + (pendingOk ? String.valueOf(pending.size()) : "sin verificar");
+    }
     static final List<String> LOG = new ArrayList<String>();
 
     private static final List<Listener> listeners = new ArrayList<Listener>();
@@ -518,6 +525,7 @@ public class Obd {
 
     static synchronized void stop() {
         running = false;
+        synchronized (TRIP) { tripSave(); }
         ui.removeCallbacks(watch);
         if (android.os.Build.VERSION.SDK_INT >= 21 && app != null) try { WifiNet.release(app); } catch (Throwable ignored) { }
         if (thread != null) thread.interrupt();
@@ -711,12 +719,18 @@ public class Obd {
         }
         tripPause();
         lastDtcCheck = 0;
+        storedOk = pendingOk = freezeDone = mil = false;
+        freeze = null;
+        status01 = null;
+        dtcs = new ArrayList<>();
+        pending = new ArrayList<>();
         while (alive(g)) {
             beat();
             long t0 = System.currentTimeMillis();
             if (scanRequested) { scanRequested = false; doScan(); }
             if (freezeRequested) { freezeRequested = false; readFreeze(); }
             Own.runTest(elm, prefs(app), addrNow);
+            long t0Elapsed = android.os.SystemClock.elapsedRealtime();
             int got = 0;
             boolean grouped = elm.multi;
             if (grouped) got = readGrouped(round);
@@ -742,21 +756,20 @@ public class Obd {
             }
             float lph = engine ? fuelRateLph() : Float.NaN;
             if (Float.isNaN(lph)) {
-                tripPause();   // una vuelta sin respuestas no es el motor apagado
                 if (got > 1 && rpm <= 200) FUEL_H.push(0); else FUEL_H.value = Float.NaN;   // motor parado con el contacto puesto: no gasta (quedaba el último valor)
             }
             if (!(speed >= 3) || Float.isNaN(lph)) CONSUMPTION.value = Float.NaN;
             if (!Float.isNaN(lph)) {
                 FUEL_H.push(lph);
                 if (speed >= 3) CONSUMPTION.push(lph / speed * 100f);
-                tripFuel(lph);
             }
             // de a dos por vuelta, el resto de los datos que el auto entrega (para «Todos los datos»); con la lectura
             // agrupada, de a seis una de cada cuatro vueltas
             if (!grouped) readExtra(round);
             else if (round % 4 == 0) readExtraGrouped();
-            trackDistance();
-            tripUpdate();
+            if (!demo) trackDistance();
+            tripUpdate(g, tick, engine && RPM.at >= t0Elapsed ? rpm : 0,
+                SPEED.at >= t0Elapsed ? speed : Float.NaN, lph, gear);
             round++;
             if (got <= 1) {                       // solo responde el voltaje: contacto apagado
                 if (++empty == 3) { status = WAITING; statusMsg = "Esperando al auto (¿contacto apagado?)"; changed(); }
@@ -808,90 +821,85 @@ public class Obd {
             if (dt > 0 && v >= 0 && v < 300 && distV >= 0 && distV < 300) synchronized (DIST) {
                 double m = dt <= max ? (distV + v) / 2f * dt / 3.6f : distV * max / 3.6f;
                 distPending += m;
-                synchronized (TRIP) { tripTouch(); tripKm += m / 1000.0; }
             }
         }
         distAt = at;
         distV = v;
     }
 
-    // ── 2.52 (#105): consumo promedio del viaje ──
-    /** Sin datos del auto más de este tiempo (auto apagado), el viaje siguiente empieza de cero. */
-    static final long TRIP_GAP_MS = 30 * 60000L;
     private static final Object TRIP = new Object();
-    private static double tripL, tripKm;
-    private static long tripFuelAt, tripLast, tripSaved;
+    private static CivicTrip trip = new CivicTrip();
+    private static boolean tripDemo, loaded;
+    private static long savedAt;
+    private static final String CURRENT = "civic_trip", HISTORY = "civic_history";
 
-    /** El viaje que iba (si el auto se apagó hace menos de {@link #TRIP_GAP_MS}, sigue; si no, empieza de cero). */
     private static void tripLoad() {
         synchronized (TRIP) {
             SharedPreferences p = prefs(app);
-            long t = p.getLong("obd_trip_t", 0), now = System.currentTimeMillis();
-            boolean keep = !"demo".equals(p.getString("obd_addr", "demo")) && t > 0 && now - t >= 0 && now - t < TRIP_GAP_MS;
-            tripL = keep ? p.getFloat("obd_trip_l", 0) : 0;
-            tripKm = keep ? p.getFloat("obd_trip_km", 0) : 0;
-            tripLast = keep ? t : 0;
-            tripFuelAt = 0;
-            tripSaved = android.os.SystemClock.elapsedRealtime();
+            tripDemo = "demo".equals(p.getString("obd_addr", "demo"));
+            trip = tripDemo ? new CivicTrip() : CivicTrip.unpack(p.getString(CURRENT, ""));
+            loaded = true;
+            if (trip.expired(System.currentTimeMillis())) finishTrip(p);
+            savedAt = 0;
+            distAt = 0;
         }
     }
 
-    /** Llegó un dato del viaje: si el auto estuvo apagado mucho rato, el viaje empieza de nuevo. Dentro de TRIP. */
-    private static void tripTouch() {
-        long now = System.currentTimeMillis();
-        if (tripLast > 0 && (now - tripLast > TRIP_GAP_MS || now < tripLast)) {
-            tripL = 0; tripKm = 0; tripFuelAt = 0;
-            AVG.value = Float.NaN;
-            AVG.clearHistory();
-            log("viaje nuevo: el consumo promedio empieza de cero");
-        }
-        tripLast = now;
-    }
-
-    /** Motor apagado: lo que pase hasta la próxima lectura no es gasolina gastada. */
-    private static void tripPause() { synchronized (TRIP) { tripFuelAt = 0; } }
-
-    /** Suma lo que gastó el motor desde la vuelta anterior (litros por hora × tiempo; huecos de más de {@link #DIST_GAP_MS} no cuentan). */
-    private static void tripFuel(float lph) {
-        if (lph < 0 || lph > 100) return;
-        long now = android.os.SystemClock.elapsedRealtime();
-        synchronized (TRIP) {
-            tripTouch();
-            if (tripFuelAt > 0) {
-                float dt = (now - tripFuelAt) / 1000f;
-                if (dt > 0 && dt <= DIST_GAP_MS / 1000f) tripL += lph * dt / 3600f;
+    private static void finishTrip(SharedPreferences p) {
+        if (!tripDemo) {
+            SharedPreferences.Editor edit = p.edit().remove(CURRENT);
+            if (trip.running > 0) {
+                StringBuilder h = new StringBuilder(trip.pack());
+                int count = 1;
+                for (String line : p.getString(HISTORY,"").split("\n"))
+                    if (!line.isEmpty() && count++ < 10) h.append('\n').append(line);
+                edit.putString(HISTORY, h.toString());
             }
-            tripFuelAt = now;
+            edit.apply();
         }
+        trip = new CivicTrip();
+        savedAt = 0;
+        AVG.value = Float.NaN;
+        AVG.clearHistory();
+        AVG.pushes++;
     }
 
-    /** Pone el promedio al día (desde 300 m recorridos) y lo guarda cada 20 s por si la pantalla se apaga. */
-    private static void tripUpdate() {
+    private static void tripPause() { synchronized (TRIP) { trip.pause(); } }
+
+    private static void tripSave() {
+        if (loaded && !tripDemo && trip.start != 0)
+            prefs(app).edit().putString(CURRENT, trip.pack()).apply();
+    }
+
+    private static void tripUpdate(int g, long tick, float rpm, float speed, float rate, int gear) {
         synchronized (TRIP) {
-            if (tripKm >= 0.3 && tripL > 0) AVG.push((float) Math.min(99, tripL / tripKm * 100.0));
-            long now = android.os.SystemClock.elapsedRealtime();
-            if (!"demo".equals(addrNow) && now - tripSaved > 20000 && tripLast > 0 && app != null) {
-                tripSaved = now;
-                prefs(app).edit().putFloat("obd_trip_l", (float) tripL).putFloat("obd_trip_km", (float) tripKm)
-                    .putLong("obd_trip_t", tripLast).apply();
+            if (!alive(g)) return;
+            long wall = System.currentTimeMillis();
+            if (trip.expired(wall)) finishTrip(prefs(app));
+            trip.add(tick, wall, rpm, speed, rate, gear, fresh(COOLANT,tick,5000));
+            if (trip.reliable()) AVG.push((float)(trip.liters*100/trip.km));
+            else AVG.value = Float.NaN;
+            if (tick-savedAt >= 20000 || savedAt == 0) {
+                tripSave();
+                savedAt = tick;
             }
         }
     }
 
-    /** Litros del viaje (para la regresión, #180). */
-    static double tripLitres() { synchronized (TRIP) { return tripL; } }
+    static String tripValue(Context c, String key) {
+        synchronized (TRIP) {
+            if (loaded && (!tripDemo || running)) return trip.display(key);
+            return CivicTrip.unpack(prefs(c).getString(CURRENT,"")).display(key);
+        }
+    }
 
-    /** Kilómetros del viaje (para Ajustes). */
-    static double tripKm() { synchronized (TRIP) { return tripKm; } }
+    static double tripLitres() { synchronized (TRIP) { return trip.liters; } }
+    static double tripKm() { synchronized (TRIP) { return trip.km; } }
 
-    /** «Reiniciar el promedio» (Ajustes). */
     static void tripReset(Context c) {
         synchronized (TRIP) {
-            tripL = 0; tripKm = 0; tripFuelAt = 0; tripLast = 0;
-            AVG.value = Float.NaN;
-            AVG.clearHistory();
-            AVG.pushes++;
-            if (!"demo".equals(prefs(c).getString("obd_addr", "demo"))) prefs(c).edit().remove("obd_trip_l").remove("obd_trip_km").remove("obd_trip_t").apply();
+            if (!loaded) trip = CivicTrip.unpack(prefs(c).getString(CURRENT,""));
+            finishTrip(prefs(c));
         }
         changed();
     }
@@ -1211,7 +1219,6 @@ public class Obd {
     }
 
     private static void checkDtcs() throws java.io.IOException {
-        lastDtcCheck = System.currentTimeMillis();
         // luz del motor: encendida si la pide cualquiera de los computadores (motor o caja)
         byte[] st = null;
         boolean anyMil = false;
@@ -1222,8 +1229,18 @@ public class Obd {
         if (anyMil && !mil && prefs(app).getBoolean("obd_alert_dtc", true))
             raise("mil", WARN, "Check Engine encendido", "Consulta los códigos en Diagnóstico.");
         mil = anyMil;
-        if (st != null) status01 = st;
+        status01 = st;
         List<String> now = elm.dtcs(false), pen = elm.dtcs(true);
+        storedOk = elm.storedOk;
+        pendingOk = elm.pendingOk;
+        if (!storedOk) for (String c : dtcs) if (!now.contains(c)) now.add(c);
+        if (!pendingOk) for (String c : pending) if (!pen.contains(c)) pen.add(c);
+        if (!now.equals(dtcs) || !pen.equals(pending)) {
+            freezeDone = false;
+            freeze = null;
+            freezeCode = null;
+        }
+        lastDtcCheck = System.currentTimeMillis();
         for (String c : now) if (!dtcs.contains(c)) newCode(c, false);
         for (String c : pen) if (!pending.contains(c) && !now.contains(c)) newCode(c, true);
         dtcs = now;

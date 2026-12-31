@@ -110,7 +110,8 @@ public class CarPhoto {
         float k = Math.max(w / (float) src.getWidth(), h / (float) src.getHeight());
         Matrix m = new Matrix();
         m.postScale(k, k);
-        m.postTranslate((w - src.getWidth() * k) / 2f, (h - src.getHeight() * k) / 2f);
+        // En la vista cenital del Civic, mantener el frente visible en tarjetas anchas.
+        m.postTranslate((w - src.getWidth() * k) / 2f, (h - src.getHeight() * k) * (src == civic.get() ? .9f : .5f));
         android.graphics.BitmapShader sh = new android.graphics.BitmapShader(src, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
         sh.setLocalMatrix(m);
         Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -292,9 +293,20 @@ public class CarPhoto {
         }
     }
 
+    private static java.lang.ref.WeakReference<Bitmap> civic = new java.lang.ref.WeakReference<>(null);
+
     public static Bitmap load(Context ctx) {
         File f = new File(ctx.getFilesDir(), FILE);
-        if (!f.exists()) return null;
+        if (!f.exists()) {
+            if (ctx.getSharedPreferences("launcher",0).getBoolean("civic_photo_hidden",false)) return null;
+            Bitmap cached = civic.get();
+            if (cached != null && !cached.isRecycled()) return cached;
+            try (InputStream in = ctx.getAssets().open("civic2008.png")) {
+                Bitmap image = BitmapFactory.decodeStream(in);
+                civic = new java.lang.ref.WeakReference<>(image);
+                return image;
+            } catch (Exception ignored) { return null; }
+        }
         try { return BitmapFactory.decodeFile(f.getAbsolutePath()); } catch (Throwable e) { return null; }
     }
 

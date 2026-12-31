@@ -82,6 +82,12 @@ public class DtcInfo {
                 e.advice = I18n.t(s[2]);
             }
         }
+        CivicCodes honda = CivicCodes.all.get(code);
+        if (honda != null && "es".equals(I18n.lang)) {
+            e.es = honda.title;
+            e.advice = honda.check;
+            e.severity = Math.max(e.severity,honda.level);
+        }
         e.en = en.get(code);
         e.ai = cached(c, code);
         return e;

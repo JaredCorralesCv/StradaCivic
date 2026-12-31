@@ -17209,13 +17209,13 @@ public class Main extends Activity {
 
     private void photoMenu() {
         final boolean has = CarPhoto.load(this) != null;
-        String[] opts = has ? new String[]{"Elegir otra foto", "Quitar la foto"} : new String[]{"Elegir foto"};
+        String[] opts = has ? new String[]{"Elegir otra foto", "Usar Civic 2008", "Quitar la foto"} : new String[]{"Elegir foto", "Usar Civic 2008"};
         new TB(this, dlg())
             .setTitle("Foto del vehículo")
             .setItems(opts, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
                     if (w == 0) pickPhoto();
-                    else { CarPhoto.delete(Main.this); rebuild(); }
+                    else { CarPhoto.delete(Main.this); prefs.edit().putBoolean("civic_photo_hidden", w == 2).apply(); rebuild(); showSettings(C_VEHICLE); }
                 }
             }).show();
     }
@@ -18837,8 +18837,8 @@ public class Main extends Activity {
         row(civic, "Marcha y consumo", "Configurar la barra de arriba", "5AT", new Runnable() {
             public void run() { openObdBarSettings(); }
         });
-        row(civic, "Gasolina del viaje", "Consumo acumulado desde el último reinicio",
-            String.format(I18n.num, "%.2f L", Obd.tripLitres()), null);
+        row(civic, "Estadísticas de conducción", "Viaje, ralentí, marchas e historial", Obd.tripValue(this,"km"), obdGo("obd_trip"));
+        row(civic, "Diagnóstico Civic", "Códigos de motor y transmisión · consulta sin conexión", null, obdGo("obd_codes"));
         noteLine(civic, "La marcha se estima al circular. El consumo usa el caudal del motor o una estimación. Los avisos del Civic se ajustan en Alertas.");
         LinearLayout c = section(body, "Datos");
         row(c, "Tu nombre", "Aparece en el saludo de la pantalla de inicio", prefs.getString("user_name", ""), edit("user_name", "Tu nombre", ""));
@@ -23514,7 +23514,7 @@ public class Main extends Activity {
     static final String[][] OBD_PAGES = {
         {"obd", "Escáner OBD-II"}, {"obd_conn", "Conexión"}, {"obd_alerts", "Alertas"}, {"obd_codes", "Códigos de falla"},
         {"obd_live", "Datos en vivo"}, {"obd_ai", "Inteligencia artificial"}, {"obd_adv", "Avanzado"},
-        {"obd_bar", "Barra de arriba"}, {"obd_own", "Datos propios"},
+        {"obd_trip", "Estadísticas de conducción"}, {"obd_bar", "Barra de arriba"}, {"obd_own", "Datos propios"},
     };
 
     private boolean obdOn() { return prefs.getBoolean("obd_on", false); }
@@ -23672,7 +23672,7 @@ public class Main extends Activity {
 
     private String obdStructure() {
         StringBuilder b = new StringBuilder(settingsSub == null ? "" : settingsSub).append(Obd.running()).append(Obd.status == Obd.LIVE);
-        if ("obd_codes".equals(settingsSub) || "obd".equals(settingsSub)) b.append(Obd.dtcs).append(Obd.pending).append(Obd.lastDtcCheck > 0);
+        if ("obd_codes".equals(settingsSub) || "obd".equals(settingsSub)) b.append(Obd.dtcs).append(Obd.pending).append(Obd.codeStatus()).append(Obd.mil).append(Obd.freezeDone);
         if ("obd_alerts".equals(settingsSub) || "obd".equals(settingsSub)) synchronized (Obd.alerts) { for (Obd.Alert a : Obd.alerts) b.append(a.key).append(a.level); }
         if ("obd_live".equals(settingsSub)) for (Obd.Sensor x : Obd.all()) if (x.has()) b.append(x.key);
         if ("obd_own".equals(settingsSub)) {
@@ -23683,6 +23683,22 @@ public class Main extends Activity {
     }
 
     private String obdLiveValue(String key) {
+        if (key.startsWith("trip:")) return Obd.tripValue(this,key.substring(5));
+        if (key.startsWith("civic:")) {
+            Obd.Sensor sensor = ObdDialogs.sensorOf(key.substring(6));
+            if (Obd.status != Obd.LIVE || sensor == null || !sensor.has()
+                    || android.os.SystemClock.elapsedRealtime() - sensor.at > 10000) return "—";
+            if (sensor == Obd.SYSTEM) {
+                switch ((int)sensor.value) {
+                    case 1: return "Lazo abierto";
+                    case 2: return "Lazo cerrado";
+                    case 4: return "Carga o retención";
+                    case 8: return "Fallo · abierto";
+                    case 16: return "Fallo · cerrado";
+                }
+            }
+            return sensor.full();
+        }
         if ("status".equals(key)) return obdStateText();
         Obd.Sensor x = ObdDialogs.sensorOf(key);
         return x == null ? null : x.full();
@@ -23862,7 +23878,7 @@ public class Main extends Activity {
     private void settingsBack() {
         if (settingsSub != null && settingsSub.startsWith("obd_guide:")) settingsSub = "obd_guide";
         else if ("obd_guide".equals(settingsSub)) settingsSub = obdOn() ? "obd" : null;
-        else settingsSub = "obd".equals(settingsSub) ? null : "obd";
+        else settingsSub = "obd".equals(settingsSub) || "obd_trip".equals(settingsSub) || !obdOn() ? null : "obd";
         showSettings(C_VEHICLE);
     }
 
@@ -23870,7 +23886,7 @@ public class Main extends Activity {
     private void obdHeader(LinearLayout body) {
         String title = "", back = "Tu vehículo";
         for (String[] pg : OBD_PAGES) if (pg[0].equals(settingsSub)) title = pg[1];
-        if (!"obd".equals(settingsSub)) back = "Escáner OBD-II";
+        if (obdOn() && !"obd".equals(settingsSub) && !"obd_trip".equals(settingsSub)) back = "Escáner OBD-II";
         boolean raw = false;
         if ("obd_guide".equals(settingsSub)) { title = "Guía del escáner"; back = obdOn() ? "Escáner OBD-II" : "Tu vehículo"; }
         else if (settingsSub != null && settingsSub.startsWith("obd_guide:")) {
@@ -23889,12 +23905,50 @@ public class Main extends Activity {
         body.addView(t);
     }
 
+    private static final String[][] TRIP_ROWS = {
+        {"km","Distancia"}, {"time","Motor encendido"}, {"moving","En movimiento"}, {"idle","Ralentí"},
+        {"fuel","Gasolina estimada"}, {"stopped","Gasolina en ralentí"}, {"avg","Rendimiento"},
+        {"mean","Velocidad media con paradas"}, {"top","Velocidad máxima"}, {"rpm","RPM máximas"},
+        {"hot","Refrigerante máximo"}, {"coverage","Cobertura de velocidad y consumo"},
+        {"g1","Primera"}, {"g2","Segunda"}, {"g3","Tercera"}, {"g4","Cuarta"}, {"g5","Quinta"}
+    };
+
+    private void civicTrips(LinearLayout body) {
+        boolean demo = Obd.running() && "demo".equals(obdAddr());
+        LinearLayout box = section(body, demo ? "Simulación · no se guarda" : Obd.status == Obd.LIVE ? "Viaje actual" : "Último viaje registrado");
+        for (String[] field : TRIP_ROWS) {
+            if ("g1".equals(field[0])) box = section(body,"Tiempo por marcha estimada · 5AT");
+            liveRow(box,field[1],null,"trip:"+field[0],null);
+        }
+        noteLine(box,"Se excluyen las pausas de lectura de más de 5 s. El rendimiento requiere 300 m y al menos 90 % de cobertura de cada dato. Las marchas sin identificar no se reparten.");
+        if (Obd.running()) row(box,"Finalizar viaje","Se inicia otro tras 30 min sin motor o al finalizar aquí",null,() ->
+            new TB(this,dlg()).setTitle("¿Finalizar el viaje actual?").setMessage("El promedio volverá a cero. Se conservan los últimos diez viajes reales en esta pantalla.")
+                .setNegativeButton("Cancelar",null).setPositiveButton("Finalizar",(dialog,n) -> {
+                    Obd.tripReset(this); showSettings(C_VEHICLE);
+                }).show());
+        LinearLayout history = section(body,"Viajes anteriores");
+        int count=0;
+        for (String line : prefs.getString("civic_history","").split("\n")) {
+            final CivicTrip trip = CivicTrip.unpack(line);
+            if (trip.start == 0) continue;
+            count++;
+            String date = new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm", I18n.num).format(new java.util.Date(trip.start));
+            row(history,date,trip.display("km")+" · "+trip.display("time")+" · "+trip.display("fuel"),trip.display("avg"),() -> {
+                StringBuilder info = new StringBuilder();
+                for (String[] field : TRIP_ROWS) info.append(field[1]).append("  ·  ").append(trip.display(field[0])).append('\n');
+                new TB(this,dlg()).raw().wide().setTitle(date).setMessage(info.toString()).setPositiveButton("Cerrar",null).show();
+            });
+        }
+        if (count==0) noteLine(history,"Aquí aparecerán los viajes finalizados.");
+    }
+
     private void obdPage(LinearLayout body, String sub) {
         final ObdDialogs d = obdDialogs();
         if (sub.startsWith("obd_guide")) { guidePage(body, sub); return; }   // se lee también con el monitor apagado
         obdPageKey = obdStructure();
         Obd.addListener(obdSettingsL);
-        if (!obdOn() && !"obd_ai".equals(sub) && !"obd_adv".equals(sub)) {
+        if ("obd_trip".equals(sub)) { civicTrips(body); return; }
+        if (!obdOn() && !"obd_codes".equals(sub) && !"obd_ai".equals(sub) && !"obd_adv".equals(sub)) {
             LinearLayout c = section(body, "Monitor del motor");
             toggle(c, "Monitor del motor", "Está apagado: enciéndelo para conectar el escáner", false,
                 new IntCb() { public void on(int i) { d.turnOn(); }});
@@ -23916,7 +23970,7 @@ public class Main extends Activity {
             row(dg, "Alertas", "Qué vigila StradaOS y cuándo avisa por voz",
                 al.isEmpty() ? I18n.t("Todo normal") : I18n.t(al.size() == 1 ? "1 activa" : al.size() + " activas"), obdGo("obd_alerts"));
             row(dg, "Códigos de falla", "Qué significan y qué hacer; borrarlos con el motor apagado",
-                nc == 0 ? I18n.t(Obd.lastDtcCheck > 0 ? "Ninguno" : "—") : String.valueOf(nc), obdGo("obd_codes"));
+                nc == 0 ? I18n.t(Obd.status == Obd.LIVE && Obd.storedOk && Obd.pendingOk ? "Ninguno" : "—") : String.valueOf(nc), obdGo("obd_codes"));
             row(dg, "Datos en vivo", "Cada dato que entrega tu auto, con gráficos", null, obdGo("obd_live"));
             // 2.61 (#152)
             int own = Own.all(prefs).size();
@@ -23982,8 +24036,20 @@ public class Main extends Activity {
         } else if ("obd_codes".equals(sub)) {
             List<String> codes = new ArrayList<String>(Obd.dtcs);
             for (String x : Obd.pending) if (!codes.contains(x)) codes.add(x);
-            LinearLayout c = section(body, "Códigos guardados en el auto");
-            if (codes.isEmpty()) row(c, Obd.lastDtcCheck > 0 ? "El auto no tiene códigos guardados" : "Se revisan al conectar y cada 30 segundos", null, null, null);
+            LinearLayout cx = section(body, "Diagnóstico Civic · R18 / 5AT");
+            row(cx, "Consultar un código", "Escribe P0301 o 0301 · también funciona sin conexión", null, d::searchCivic);
+            row(cx, "Guía del Civic", "Motor, emisiones, refrigeración y caja automática", CivicCodes.all.size()+" fichas", () -> {
+                String[] items = new String[CivicCodes.all.size()];
+                int i=0;
+                for (String key : CivicCodes.all.keySet()) items[i++] = key+" · "+CivicCodes.all.get(key).title;
+                new TB(this,dlg()).raw().wide().setTitle("Civic 2008 · consultar sin escanear")
+                    .setItems(items,(dialog,index) -> d.showCode(items[index].substring(0,5))).show();
+            });
+            noteLine(cx,"Referencia de gasolina 1.8 L. Confirma la variante por VIN. Un código señala qué comprobar. OBD genérico puede omitir ABS, SRS y datos internos de la 5AT.");
+            LinearLayout c = section(body, "Lectura del escáner");
+            row(c, "demo".equals(obdAddr()) ? "Simulador" : "Motor y transmisión", Obd.codeStatus(), null, null);
+            if (!Obd.running() || Obd.status != Obd.LIVE) noteLine(c, "Conecta el Vgate para consultar el vehículo.");
+            else if (codes.isEmpty() && Obd.storedOk && Obd.pendingOk) noteLine(c, "Sin códigos en las respuestas recibidas.");
             for (final String code : codes) {
                 DtcInfo.Entry e = DtcInfo.get(this, code);
                 boolean pend = !Obd.dtcs.contains(code);
@@ -23991,9 +24057,17 @@ public class Main extends Activity {
                 row(c, code, what, I18n.t(pend ? "Pendiente" : e.severity >= 3 ? "Grave" : e.severity == 1 ? "Leve" : "Revisar"),
                     new Runnable() { public void run() { d.showCode(code); } });
             }
-            if (Obd.mil) row(c, "Luz del motor encendida", "El computador del motor confirmó una falla", null, null);
+            if (Obd.mil) row(c, "Check Engine", "Encendido en la última lectura", null, null);
+            if (Obd.status == Obd.LIVE) {
+                LinearLayout engine = section(body, "Motor en vivo · banco 1");
+                liveRow(engine,"Control de combustible",null,"civic:fuel_system",null);
+                for (Obd.Sensor sensor : new Obd.Sensor[]{Obd.STFT, Obd.LTFT, Obd.MAP, Obd.MAF, Obd.COOLANT, Obd.VOLT}) {
+                    liveRow(engine, sensor.name(), null, "civic:"+sensor.key, () -> openObdChart(sensor.key));
+                }
+                noteLine(engine,"En lazo cerrado, valores positivos de mezcla indican que la computadora añade combustible y negativos que lo reduce. Toca el dato para ver su gráfica. El guion indica que falta una lectura reciente.");
+            }
             // 2.47 (Reddit): también con códigos solo pendientes; el modo 04 borra los confirmados y los pendientes
-            if (!codes.isEmpty() || Obd.mil) {
+            if (Obd.status == Obd.LIVE && Obd.lastDtcCheck > 0 && (Obd.storedOk || Obd.pendingOk) && (!codes.isEmpty() || Obd.mil)) {
                 LinearLayout b = section(body, "Borrar");
                 row(b, "Borrar códigos", "Con el motor apagado y el contacto puesto. Anota los códigos antes: no se puede deshacer", null,
                     new Runnable() { public void run() { d.confirmClear(); } });

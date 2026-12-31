@@ -617,32 +617,11 @@ public class Elm {
     }
 
     /** Códigos de falla: modo 03 (confirmados) o 07 (pendientes). */
+    boolean storedOk, pendingOk;
     List<String> dtcs(boolean pending) throws IOException {
-        String r = cmd(pending ? "07" : "03", 5000);
-        List<String> codes = new ArrayList<String>();
-        int head = pending ? 0x47 : 0x43;
-        // respuesta larga en CAN (varios códigos): viene en tramas «0:…», «1:…» que hay que juntar
-        List<String> chunks = new ArrayList<String>();
-        if (r.indexOf(':') > 0) {
-            StringBuilder all = new StringBuilder();
-            for (String line : r.split("[\r\n]+")) if (line.indexOf(':') > 0) all.append(line.substring(line.indexOf(':') + 1));
-            chunks.add(all.toString());
-        } else {
-            for (String line : r.split("[\r\n]+")) chunks.add(line);      // una línea por computador (motor, caja…)
-        }
-        for (String chunk : chunks) {
-            String l = chunk.replaceAll("[^0-9A-F]", "");
-            if (!l.startsWith(String.format(Locale.US, "%02X", head))) continue;
-            l = l.substring(2);
-            if (can && l.length() >= 2) l = l.substring(2);            // en CAN el primer byte es la cantidad
-            for (int i = 0; i + 4 <= l.length(); i += 4) {
-                int v = Integer.parseInt(l.substring(i, i + 4), 16);
-                if (v == 0) continue;
-                String c = "PCBU".charAt(v >> 14) + String.format(Locale.US, "%04X", v & 0x3FFF);
-                if (!codes.contains(c)) codes.add(c);
-            }
-        }
-        return codes;
+        CivicDtcRead result = CivicDtcRead.parse(cmd(pending ? "07" : "03",5000),pending,can);
+        if (pending) pendingOk = result.valid; else storedOk = result.valid;
+        return result.codes;
     }
 
     /** Dato guardado al registrarse el código (modo 02, cuadro 0). Devuelve los bytes del dato o null. */

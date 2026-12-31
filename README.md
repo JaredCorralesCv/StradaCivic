@@ -4,6 +4,12 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.62.0
+
+- **Ajustes → Tu vehículo → Estadísticas de conducción** muestra el tiempo en marcha, ralentí, consumo, máximos, distribución por marcha y diez viajes anteriores. El historial comienza con esta versión.
+- **Diagnóstico Civic** ofrece 52 códigos de referencia, búsqueda sin conexión, lectura de confirmados y pendientes y datos del motor. Consulta la [guía técnica y sus fuentes](DIAGNOSTICO.md).
+- **Foto del vehículo → Usar Civic 2008** recupera la imagen incluida. Se conserva cualquier foto elegida previamente.
+
 ## Instalación y actualizaciones
 
 Instala el APK sobre Strada Civic 2.61.0-civic sin desinstalar. Esa versión anterior todavía consulta las publicaciones de StradaOS. A partir de 2.61.1 abre **Ajustes → Acerca de → Actualizar Strada Civic**. Elige **Descargar e instalar** y confirma en Android. Si la pantalla lo pide, autoriza la instalación desde Strada Civic. También puedes activar o desactivar la consulta periódica en Acerca de.
