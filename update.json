@@ -1,5 +1,5 @@
 {
-  "version": "2.64.3",
-  "notes": "Ajustes visuales de Civic Alba en los faros, el velocímetro, la barra de estado, el mapa, el clima, los mantenimientos, el reproductor y el dock.",
-  "sha256": "d5dcb37fbb6babbf71277fa97916991b17077f45b35b58321ca09357a6851fea"
+  "version": "2.64.4",
+  "notes": "Civic Alba a 1024 × 600. Mejoras de legibilidad en el velocímetro, los faros, el GPS y el mapa. Ajustes de iconos, clima, mantenimiento, música y barra inferior.",
+  "sha256": "496c1a840b65869942e81b8a1b32d50005a7d0447681beb64b3233700af5cd97"
 }

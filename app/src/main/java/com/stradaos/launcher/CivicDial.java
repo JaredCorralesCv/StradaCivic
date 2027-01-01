@@ -10,6 +10,7 @@ final class CivicDial extends Gauge {
     private final boolean miles;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF arc = new RectF();
+    private final Path pointer=new Path();
     private float speed;
     private boolean fix;
     private int display=1;
@@ -68,13 +69,19 @@ final class CivicDial extends Gauge {
         boolean analog=theme==6 && display==1;
         p.setStrokeWidth(analog?3:theme==6?18:big?8:11);
         p.setStrokeCap(sport?Paint.Cap.BUTT:Paint.Cap.ROUND);
-        if(!sport){
-            if(simple)p.setStrokeWidth(8);
-            p.setColor(simple?(Main.LIGHT?0x17000000:0x19a2adbb):analog?ink:blank);
+        if(!sport && !simple){
+            p.setColor(analog?ink:blank);
             c.drawArc(arc,start,sweep,false,p);
-            if(simple)p.setStrokeWidth(10.5f);
         }
         if(fix && speed>0 && !analog) {
+            if(simple){
+                for(int k=3;k>0;k--){
+                    p.setStrokeWidth(12+3*k);
+                    p.setColor(0x0eff9028);
+                    c.drawArc(arc,start,angle-start,false,p);
+                }
+                p.setStrokeWidth(12);
+            }
             if(big && !Main.LIGHT){
                 for(int k=1;k<=6;k++){
                     p.setStrokeWidth(8+k*3);p.setColor(0x14ff310a);c.drawArc(arc,start,angle-start,false,p);
@@ -93,15 +100,25 @@ final class CivicDial extends Gauge {
             boolean major=i%2==0;
             p.setColor(major?ink:big?accent:Main.MUTED);
             p.setStrokeWidth(major?2.6f:1.5f);
-            if(theme!=6 || display==1)c.drawLine(dx*135,dy*135,dx*(major?121:128),dy*(major?121:128),p);
+            if(simple){
+                p.setColor(Main.LIGHT?ink:Color.WHITE);
+                p.setStrokeWidth(major?3.5f:2.1f);
+                float end=major?114:123;
+                c.drawLine(dx*136,dy*136,dx*end,dy*end,p);
+            }else if(theme!=6 || display==1)c.drawLine(dx*135,dy*135,dx*(major?121:128),dy*(major?121:128),p);
             if(major && (big || i%4==0 || v==max))
-                text(c,String.valueOf(v),dx*105,dy*105+5,theme==6?17:big?13:16,simple||sport?Main.MUTED:ink,false);
+                text(c,String.valueOf(v),dx*(simple?95:105),dy*(simple?95:105)+5,simple?19:theme==6?17:big?13:16,simple?Main.SOFT:sport?Main.MUTED:ink,false);
         }
         if(fix && !big){
             c.save(); c.rotate(angle);
             p.setColor(sport||analog?accent:ink);
             p.setStrokeWidth(3.2f);
-            c.drawLine(sport?86:theme==6 && display!=1?117:0,0,simple?65:134,0,p);
+            if(simple){
+                p.setColor(Main.LIGHT?ink:Color.WHITE);
+                pointer.reset();pointer.moveTo(0,-4);pointer.lineTo(65,-1.1f);
+                pointer.lineTo(65,1.1f);pointer.lineTo(0,4);pointer.close();
+                c.drawPath(pointer,p);
+            }else c.drawLine(sport?86:theme==6 && display!=1?117:0,0,134,0,p);
             c.restore();
             if(analog){p.setColor(ink);c.drawCircle(0,0,10,p);}
         }

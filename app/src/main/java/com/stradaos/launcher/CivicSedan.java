@@ -45,14 +45,14 @@ final class CivicSedan extends ImageView {
         int[] pixels=new int[w*h];
         for(int j=0;j<h;j++){
             float distance=(h-j)*.5f;
-            float t=distance/102f;
-            float width=6+60*(float)Math.sin(Math.min(1f,t)*1.76f);
-            float cx=86-15*(float)Math.sin(Math.min(1f,t)*2.8f);
-            float power=(float)Math.pow(Math.max(0,1-t*t),2);
+            float t=distance/105f;
+            float width=7+64*(float)Math.sin(Math.min(1f,t)*1.76f);
+            float cx=86-12*(float)Math.sin(Math.min(1f,t)*2.8f);
+            float power=(float)Math.pow(Math.max(0,1-t*t),1.48);
             for(int i=0;i<w;i++){
                 float u=(i*.5f-cx)/width;
                 float a=Math.max(0,1-u*u);
-                int alpha=Math.round(138*power*a*a*a);
+                int alpha=Math.round(174*power*a*a*a);
                 pixels[j*w+i]=Color.argb(alpha,255,225-(int)(25*t),166-(int)(25*t));
             }
         }
@@ -77,12 +77,12 @@ final class CivicSedan extends ImageView {
         if(!lights)return;
         for(int side=-1;side<=1;side+=2){
             c.save();c.scale(side,1);
-            bloom(c,42,29,23,18,0xfffffce8,0xbaffda89);
+            bloom(c,42,29,24,20,0xffffffff,0xd6ffdf96);
             bloom(c,42,29,11,7,0xffffffff,0xfffff6d5);
             c.save();c.rotate(-16,41,288);
-            bloom(c,41,294,24,17,0xeaff1506,0x99ff1605);
-            bloom(c,41,289,16,8,0xffff4325,0xd6ff1807);
-            bloom(c,41,289,8,4,0xffffdcce,0xffff5636);
+            bloom(c,41,294,20,15,0xdedb231a,0x89d52114);
+            bloom(c,41,289,14,8,0xffff533d,0xd6e52619);
+            bloom(c,41,289,7,4,0xffffdcce,0xffff6650);
             c.restore();c.restore();
         }
     }
@@ -91,7 +91,7 @@ final class CivicSedan extends ImageView {
             c.drawBitmap(body,(getWidth()-body.getWidth())*.5f,getHeight()*1.015f-body.getHeight(),bodyPaint);
             return;
         }
-        float k=Math.min(getHeight()/496f,getWidth()/174f);
+        float k=Math.min(getHeight()/512f,getWidth()/174f);
         c.save();c.translate(getWidth()*.5f,getHeight()-338*k);c.scale(k,k);
         p.setColor(Color.WHITE);
         headlights(c);

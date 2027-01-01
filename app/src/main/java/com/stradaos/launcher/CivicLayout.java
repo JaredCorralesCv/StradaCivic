@@ -31,7 +31,7 @@ final class CivicLayout {
                 add(WEATHER,690+extra,48,320,211);
                 add(SERVICE,690+extra,270,320,170);
                 add(MUSIC,318,452,692+extra,72);
-                add(DOCK,442+extra/2,534,444,52);
+                add(DOCK,450+extra/2,534,428,48);
                 break;
             case 4:
                 add(MAP,480,56,532+extra,532);
