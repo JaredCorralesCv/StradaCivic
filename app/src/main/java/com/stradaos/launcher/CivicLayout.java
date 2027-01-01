@@ -25,13 +25,13 @@ final class CivicLayout {
     CivicLayout(int id, float extra, boolean map,int orbit,int trip,boolean video,boolean swap) {
         switch(id) {
             case 3:
-                add(MAP,310,48,372+extra,393);
-                add(PHOTO,12,82,286,498);
-                add(DIAL,12,23,286,176);
-                add(WEATHER,694+extra,48,318,210);
-                add(SERVICE,694+extra,270,318,171);
-                add(MUSIC,310,453,702+extra,74);
-                add(DOCK,438+extra/2,535,452,54);
+                add(MAP,318,48,360+extra,392);
+                add(PHOTO,18,77,286,498);
+                add(DIAL,26,29,270,162);
+                add(WEATHER,690+extra,48,320,211);
+                add(SERVICE,690+extra,270,320,170);
+                add(MUSIC,318,452,692+extra,72);
+                add(DOCK,442+extra/2,534,444,52);
                 break;
             case 4:
                 add(MAP,480,56,532+extra,532);

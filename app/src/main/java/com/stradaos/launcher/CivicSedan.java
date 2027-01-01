@@ -37,9 +37,54 @@ final class CivicSedan extends ImageView {
     private void box(Canvas c,float x,float y,float w,float h,float r,int fill){
         p.setColor(fill);rect.set(x,y,x+w,y+h);c.drawRoundRect(rect,r,r,p);
     }
-    private void lamp(Canvas c,float x,float y,int rgb,float radius){
-        p.setShader(new RadialGradient(x,y,radius,new int[]{rgb,rgb&0xafffffff,rgb&0xffffff},new float[]{0,.21f,1},Shader.TileMode.CLAMP));
-        c.drawCircle(x,y,radius,p);p.setShader(null);
+    // El mapa de luz se crea una vez en coordenadas locales de la carrocería.
+    private static Bitmap beam;
+    private static Bitmap beam(){
+        if(beam!=null)return beam;
+        int w=344,h=248;
+        int[] pixels=new int[w*h];
+        for(int j=0;j<h;j++){
+            float distance=(h-j)*.5f;
+            float t=distance/102f;
+            float width=6+60*(float)Math.sin(Math.min(1f,t)*1.76f);
+            float cx=86-15*(float)Math.sin(Math.min(1f,t)*2.8f);
+            float power=(float)Math.pow(Math.max(0,1-t*t),2);
+            for(int i=0;i<w;i++){
+                float u=(i*.5f-cx)/width;
+                float a=Math.max(0,1-u*u);
+                int alpha=Math.round(138*power*a*a*a);
+                pixels[j*w+i]=Color.argb(alpha,255,225-(int)(25*t),166-(int)(25*t));
+            }
+        }
+        beam=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
+        return beam;
+    }
+    private void bloom(Canvas c,float x,float y,float w,float h,int center,int mid){
+        c.save();c.translate(x,y);c.scale(w,h);
+        p.setShader(new RadialGradient(0,0,1,new int[]{center,mid,mid&0xffffff},new float[]{0,.33f,1},Shader.TileMode.CLAMP));
+        c.drawCircle(0,0,1,p);p.setShader(null);c.restore();
+    }
+    private void headlights(Canvas c){
+        if(!lights)return;
+        p.setFilterBitmap(true);
+        for(int side=-1;side<=1;side+=2){
+            c.save();c.scale(side,1);
+            rect.set(42-86,30-124,42+86,30);
+            c.drawBitmap(beam(),null,rect,p);c.restore();
+        }
+    }
+    private void lenses(Canvas c){
+        if(!lights)return;
+        for(int side=-1;side<=1;side+=2){
+            c.save();c.scale(side,1);
+            bloom(c,42,29,23,18,0xfffffce8,0xbaffda89);
+            bloom(c,42,29,11,7,0xffffffff,0xfffff6d5);
+            c.save();c.rotate(-16,41,288);
+            bloom(c,41,294,24,17,0xeaff1506,0x99ff1605);
+            bloom(c,41,289,16,8,0xffff4325,0xd6ff1807);
+            bloom(c,41,289,8,4,0xffffdcce,0xffff5636);
+            c.restore();c.restore();
+        }
     }
     @Override protected void onDraw(Canvas c){
         if(front && body!=null && !body.isRecycled()){
@@ -49,32 +94,14 @@ final class CivicSedan extends ImageView {
         float k=Math.min(getHeight()/496f,getWidth()/174f);
         c.save();c.translate(getWidth()*.5f,getHeight()-338*k);c.scale(k,k);
         p.setColor(Color.WHITE);
+        headlights(c);
         if(body!=null&&!body.isRecycled()){
-            if(lights){
-                for(int side=-1;side<=1;side+=2){
-                    c.save();c.scale(side,1);
-                    c.rotate(8,39,30);c.scale(1,3.6f,39,30);
-                    p.setShader(new RadialGradient(39,30,53,new int[]{0xabffdda0,0x53ffe4ac,0x00ffeab6},new float[]{0,.45f,1},Shader.TileMode.CLAMP));
-                    c.drawRect(-14,-23,92,30,p);
-                    p.setShader(null);c.restore();
-                }
-            }
             rect.set(-66,4,66,310);
             c.drawBitmap(body,null,rect,bodyPaint);
-            if(lights)for(int side=-1;side<=1;side+=2){
-                c.save();c.scale(side,1);
-                c.scale(1,.72f,39,33);lamp(c,39,33,0xbcffe8b8,33);c.restore();
-                c.save();c.scale(side,1);c.scale(1,.7f,37,296);lamp(c,37,296,0xeaff1b15,32);c.restore();
-            }
-            c.restore();return;
+            lenses(c);c.restore();return;
         }
         for(int d:new int[]{-1,1}){
             c.save();c.scale(d,1);
-            if(lights){
-                p.setShader(new LinearGradient(0,31,0,-156,0x70ffdfa0,0x00ffdfac,Shader.TileMode.CLAMP));
-                path.reset();path.moveTo(40,27);path.lineTo(33,-156);path.lineTo(122,-156);path.lineTo(55,27);path.close();c.drawPath(path,p);
-                p.setShader(null);
-            }
             box(c,54,94,19,11,5,tint(.6f));
             box(c,56,95,15,6,3,tint(1.16f));
             c.restore();
@@ -107,9 +134,9 @@ final class CivicSedan extends ImageView {
             box(c,41,205,12,4,1,0xff44464a);
             box(c,37,18,16,7,3,0xffe9dbc2);
             box(c,34,296,18,10,4,0xff92101c);
-            if(lights){lamp(c,44,22,0xffffeac3,28);lamp(c,44,303,0xffff1724,34);}
+
             c.restore();
         }
-        c.restore();
+        lenses(c);c.restore();
     }
 }

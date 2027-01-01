@@ -2235,7 +2235,7 @@ public class LiveMapView extends View {
         // inclinación del mapa) en vez de verse flotando; en 2D, todo igual que siempre
         float k = viewTilt && !markerInMap ? (float) Math.cos(Math.toRadians(tiltV)) : 1f;
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
-        if(civicTheme>=3)c.drawCircle(x,y,29*s,halo);
+        if(civicTheme>3)c.drawCircle(x,y,29*s,halo);
         c.drawCircle(x, y, 22 * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
         tri.reset();
@@ -2245,7 +2245,7 @@ public class LiveMapView extends View {
         tri.lineTo(x - 10 * s, y + 11 * s);
         tri.close();
         arrow.setStyle(Paint.Style.FILL);
-        arrow.setColor(routeTint());
+        arrow.setColor(civicTheme==3?0xffffffff:routeTint());
         c.drawPath(tri, arrow);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth(2 * s);

@@ -1,5 +1,5 @@
 {
-  "version": "2.64.2",
-  "notes": "Emblema de Strada para Órbita, acceso a navegación en Atlas, fondo animado en Prisma y selector de mantenimiento en Viaje. Mejoras en el contraste de las rutas y el movimiento de los instrumentos.",
-  "sha256": "98f4b1c8a65c496410a2d36b81844d759d19175f698730217b82bf40b92cc728"
+  "version": "2.64.3",
+  "notes": "Ajustes visuales de Civic Alba en los faros, el velocímetro, la barra de estado, el mapa, el clima, los mantenimientos, el reproductor y el dock.",
+  "sha256": "d5dcb37fbb6babbf71277fa97916991b17077f45b35b58321ca09357a6851fea"
 }

@@ -109,11 +109,11 @@ public class MapView extends View {
         route.setColor(0x80ffffff);route.setStrokeWidth(1.5f);c.drawPath(remaining,route);
 
         c.restore();
-        fill.setColor((accent&0xffffff)|0x28000000);c.drawCircle(0,0,29,fill);
+        if(theme!=3){fill.setColor((accent&0xffffff)|0x28000000);c.drawCircle(0,0,29,fill);}
         fill.setColor((accent&0xffffff)|0x55000000);c.drawCircle(0,0,21,fill);
         line.reset();line.moveTo(0,-15);line.lineTo(10,10);line.lineTo(0,5);line.lineTo(-10,10);line.close();
-        fill.setColor(accent);c.drawPath(line,fill);
-        route.setColor(Color.WHITE);route.setStrokeWidth(2.6f);c.drawPath(line,route);
+        fill.setColor(theme==3?Color.WHITE:accent);c.drawPath(line,fill);
+        route.setColor(Color.WHITE);route.setStrokeWidth(theme==3?1.3f:2.6f);c.drawPath(line,route);
         c.restore();
     }
 

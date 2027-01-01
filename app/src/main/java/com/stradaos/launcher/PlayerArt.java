@@ -51,7 +51,7 @@ public class PlayerArt extends View {
     }
 
     private void drawTile(Canvas c, float w, float h) {
-        float side = Math.min(w, h), k = side * 0.18f;
+        float side = Math.min(w, h), k = side * (alba ? .25f : .18f);
         box.set((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
         if (bitmap != null && !bitmap.isRecycled()) {
             BitmapShader sh = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
@@ -131,7 +131,7 @@ public class PlayerArt extends View {
         invalidate();
     }
 
-    boolean civicFade;
+    boolean civicFade, alba;
     private boolean civicCover;
     private Bitmap previous;
     private long artSince;

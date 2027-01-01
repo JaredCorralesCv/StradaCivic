@@ -68,7 +68,12 @@ final class CivicDial extends Gauge {
         boolean analog=theme==6 && display==1;
         p.setStrokeWidth(analog?3:theme==6?18:big?8:11);
         p.setStrokeCap(sport?Paint.Cap.BUTT:Paint.Cap.ROUND);
-        if(!sport){p.setColor(analog?ink:blank); c.drawArc(arc,start,sweep,false,p);}
+        if(!sport){
+            if(simple)p.setStrokeWidth(8);
+            p.setColor(simple?(Main.LIGHT?0x17000000:0x19a2adbb):analog?ink:blank);
+            c.drawArc(arc,start,sweep,false,p);
+            if(simple)p.setStrokeWidth(10.5f);
+        }
         if(fix && speed>0 && !analog) {
             if(big && !Main.LIGHT){
                 for(int k=1;k<=6;k++){

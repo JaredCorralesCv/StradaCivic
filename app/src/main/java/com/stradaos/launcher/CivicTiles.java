@@ -13,6 +13,8 @@ final class CivicTiles extends View {
     private final Main host;
     private List<String> services;
     private int current;
+    int oilRow=-1;
+    private final Path drop=new Path();
     List<Double> remaining;
     void scroll(int dir){
         if(services==null||services.size()<2)return;
@@ -106,16 +108,18 @@ final class CivicTiles extends View {
                     String[] pair=services.get(i).split("   ·   ",2);
                     float y=start+(h-start-6)*(i+.5f)/n+5;
                     p.setColor(i<2?warn:Main.MUTED);
-                    if(id==3)c.drawRect(18,y-13,21,y+5,p);else c.drawCircle(20,y-5,3,p);
+                    if(id==3){box.set(17,y-13,20,y+3);c.drawRoundRect(box,2,2,p);}else c.drawCircle(20,y-5,3,p);
                     int left=33;
                     if(id==3 || id==6){
                         String[] glyphs={"verified_user","air","oil_barrel","local_car_wash"};
-                        icon(c,host.asset("ic/"+glyphs[i]+".png"),30,y-15,17);
+                        if(id==3 && (i==oilRow || pair[0].toLowerCase(java.util.Locale.ROOT).contains("aceite"))){
+                            CivicAlba.drop(c,p,drop,31,y-14,16,ink);
+                        }else icon(c,host.asset("ic/"+(id==3 && i==2?"build":glyphs[i])+".png"),30,y-15,17);
                         left=56;
                     }
                     label(c,pair[0],left,y,15,ink,w*.50f,id==5);
                     p.setTextAlign(Paint.Align.RIGHT);
-                    if(pair.length>1)label(c,pair[1],w-15,y,16,i<2?warn:sub,w*.28f,true);
+                    if(pair.length>1)label(c,pair[1],w-(id==3?18:15),y,id==3?15:16,i<2?warn:sub,w*.28f,id!=3);
                     p.setTextAlign(Paint.Align.LEFT);
                 }
             }
@@ -144,8 +148,12 @@ final class CivicTiles extends View {
             if(wide)label(c,n.city==null?"Clima":n.city,16,23,15,sub,w*.6f,false);
             float y=wide?(id==3?72:53):h*.48f;
             icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),id==4?74:wide?w-58:18,id==4?32:wide?16:22,id==4?24:wide?34:46);
-            label(c,Math.round(n.temp)+"°",wide?16:79,y,sz,ink,95,true);
-            label(c,I18n.t(Weather.describe(n.code)),id==4?106:wide?w*.65f:80,id==4?y-4:wide?y+3:y+26,id==4?12:15,ink,id==4?w-114:wide?w*.31f:w-91,false);
+            label(c,Math.round(n.temp)+"°",wide?16:79,y,sz,ink,id==3?144:95,id!=3);
+            if(id==3){
+                p.setTextAlign(Paint.Align.RIGHT);
+                label(c,I18n.t(Weather.describe(n.code)),w-17,y-5,15,ink,w*.46f,true);
+                p.setTextAlign(Paint.Align.LEFT);
+            }else label(c,I18n.t(Weather.describe(n.code)),id==4?106:wide?w*.65f:80,id==4?y-4:wide?y+3:y+26,id==4?12:15,ink,id==4?w-114:wide?w*.31f:w-91,false);
             if(!wide && n.today()!=null)
                 label(c,Math.round(n.today().hi)+"° · "+Math.round(n.today().lo)+"°",w-94,41,14,sub,80,true);
             int count=Math.min(id==3?6:3,n.hours.size());
@@ -153,9 +161,12 @@ final class CivicTiles extends View {
                 Weather.Hour hour=n.hours.get(i);
                 float x=9+(w-18)*(i+.5f)/count;
                 p.setTextAlign(Paint.Align.CENTER);
-                label(c,hour.hour+":00",x,h*.63f,12,Main.MUTED,44,false);
-                icon(c,host.asset("ic/"+Weather.icon(hour.code,hour.day)+".png"),x-9,h*.68f,18);
-                label(c,Math.round(hour.temp)+"°",x,h*.93f,14,ink,40,true);
+                label(c,hour.hour+":00",x,h*(id==3?.55f:.63f),12,Main.MUTED,44,false);
+                String symbol=Weather.icon(hour.code,hour.day);
+                if(id==3 && "umbrella".equals(symbol))CivicAlba.drop(c,p,drop,x-9,h*.65f-9,18,ink);
+                else if(id==3 && "wb_sunny".equals(symbol))CivicAlba.sun(c,p,x,h*.65f,ink);
+                else icon(c,host.asset("ic/"+symbol+".png"),x-9,id==3?h*.65f-9:h*.68f,18);
+                label(c,Math.round(hour.temp)+"°",x,h*(id==3?.795f:.93f),id==3?15:14,ink,40,true);
             }
         }
         c.restore();
