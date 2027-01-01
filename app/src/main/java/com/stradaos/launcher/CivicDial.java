@@ -58,6 +58,12 @@ final class CivicDial extends Gauge {
         p.setStrokeCap(sport?Paint.Cap.BUTT:Paint.Cap.ROUND);
         if(!sport){p.setColor(analog?ink:blank); c.drawArc(arc,start,sweep,false,p);}
         if(fix && speed>0 && !analog) {
+            if(big && !Main.LIGHT){
+                for(int k=1;k<=6;k++){
+                    p.setStrokeWidth(8+k*3);p.setColor(0x14ff310a);c.drawArc(arc,start,angle-start,false,p);
+                }
+                p.setStrokeWidth(8);
+            }
             p.setColor(accent);
             c.drawArc(arc,sport?start+sweep-(angle-start):start,angle-start,false,p);
         }
@@ -115,7 +121,7 @@ final class CivicLights extends View {
             }
         } else if(theme==5){
             float k=h/600;
-            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x9dff3506,0x00ff380c,Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x63ff3506,0x00ff380c,Shader.TileMode.CLAMP));
             c.drawCircle(w/2+38*k,220*k,160*k,p);p.setShader(null);
             RectF frame=new RectF(94*k,49*k,w-8*k,393*k);
             p.setStyle(Paint.Style.STROKE);

@@ -12,7 +12,7 @@ import android.widget.ImageView;
 final class CivicMotion {
     private static final int[] PAINT={0,0xffdedede,0xffec3545,0xff4684df,0xff514c52,0xffaa85bf};
     static void paint(ImageView car,int index){
-        if(car instanceof CivicSedan){((CivicSedan)car).finishColor(PAINT[Math.max(0,Math.min(index,PAINT.length-1))]);return;}
+        if(car instanceof CivicSedan){index=Math.max(0,Math.min(index,PAINT.length-1));((CivicSedan)car).finish(index,PAINT[index]);return;}
         if(index<=0 || index>=PAINT.length){car.clearColorFilter();return;}
         int color=PAINT[index];
         float[] m=new float[20];

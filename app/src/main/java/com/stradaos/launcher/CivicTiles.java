@@ -88,12 +88,13 @@ final class CivicTiles extends View {
                     icon(c,host.asset("ic/"+(i==0?"verified_user":"air")+".png"),x+13,12,20);
                     label(c,parts[0],x+13,53,15,ink,a-26,true);
                     if(parts.length>1)label(c,parts[1],x+13,76,14,warn,a-26,true);
-                    p.setColor(warn);c.drawRect(x+14,h-10,x+36,h-7,p);
+                    p.setColor(warn);c.drawCircle(x+a-15,16,3.5f,p);c.drawRect(x+14,h-10,x+36,h-7,p);
                 }
             } else {
                 int n=Math.min(services.size(),id==6?1:id==5?3:4);
                 float start=id==6?0:38;
-                if(start>0)label(c,id==5?"PRÓXIMOS MANTENIMIENTOS":"Mantenimientos",17,25,id==5?13:16,id==5?Main.MUTED:ink,w-32,true);
+                if(id==5){p.setColor(Main.INNER);box.set(14,10,235,36);c.drawRoundRect(box,13,13,p);p.setColor(Main.RED);c.drawCircle(28,23,3.5f,p);}
+                if(start>0)label(c,id==5?"PRÓXIMOS MANTENIMIENTOS":"Mantenimientos",id==5?39:17,id==5?27:25,id==5?12:16,id==5?Main.MUTED:ink,w-32,true);
                 for(int i=0;i<n;i++){
                     String[] pair=services.get(i).split("   ·   ",2);
                     float y=start+(h-start-6)*(i+.5f)/n+5;
@@ -135,9 +136,9 @@ final class CivicTiles extends View {
             float sz=id==3?43:id==4?29:34;
             if(wide)label(c,n.city==null?"Clima":n.city,16,23,15,sub,w*.6f,false);
             float y=wide?(id==3?72:53):h*.48f;
-            icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),wide?w-58:18,wide?16:22,wide?34:46);
+            icon(c,host.asset("ic/"+Weather.icon(n.code,n.day)+".png"),id==4?74:wide?w-58:18,id==4?32:wide?16:22,id==4?24:wide?34:46);
             label(c,Math.round(n.temp)+"°",wide?16:79,y,sz,ink,95,true);
-            label(c,I18n.t(Weather.describe(n.code)),wide?w*.49f:80,wide?y+3:y+26,15,ink,wide?w*.46f:w-91,false);
+            label(c,I18n.t(Weather.describe(n.code)),id==4?106:wide?w*.65f:80,id==4?y-4:wide?y+3:y+26,id==4?12:15,ink,id==4?w-114:wide?w*.31f:w-91,false);
             if(!wide && n.today()!=null)
                 label(c,Math.round(n.today().hi)+"° · "+Math.round(n.today().lo)+"°",w-94,41,14,sub,80,true);
             int count=Math.min(id==3?6:3,n.hours.size());

@@ -11,7 +11,24 @@ final class CivicSedan extends ImageView {
     private final RectF rect=new RectF();
     private int color=0xffbebbb4;
     private boolean lights;
-    CivicSedan(Context context){super(context);setWillNotDraw(false);}
+    private Bitmap body;
+    private final boolean front;
+    private final Paint bodyPaint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
+    private int paintIndex=1;
+    private void loadBody(){
+        if(getHeight()==0)return;
+        int h=front?Math.round(getHeight()*1.66f):Math.round(getHeight()*.69f);
+        String[] names=front?new String[]{"beige","white","red","blue","graphite","platinum"}:
+            new String[]{"silver","white","red","blue","black","silver"};
+        body=front?Carbono.carBitmap(getContext(),names[paintIndex],Math.round(h*.526f),h):
+            Faro.carBitmap(getContext(),names[paintIndex],Math.round(h*.436f),h,!Main.LIGHT);
+        bodyPaint.setColorFilter(paintIndex==5?new PorterDuffColorFilter(0x58a45191,PorterDuff.Mode.SRC_ATOP):null);
+    }
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);loadBody();}
+    void finish(int index,int rgb){
+        paintIndex=index;loadBody();finishColor(rgb);
+    }
+    CivicSedan(Context context,boolean front){super(context);this.front=front;setWillNotDraw(false);}
     void finishColor(int rgb){ color=rgb==0?0xffbebbb4:rgb;invalidate(); }
     void lights(boolean enabled){lights=enabled;invalidate();}
     private int tint(float k){
@@ -21,13 +38,36 @@ final class CivicSedan extends ImageView {
         p.setColor(fill);rect.set(x,y,x+w,y+h);c.drawRoundRect(rect,r,r,p);
     }
     private void lamp(Canvas c,float x,float y,int rgb,float radius){
-        p.setShader(new RadialGradient(x,y,radius,new int[]{0xffffffff,rgb,rgb&0xffffff},new float[]{0,.21f,1},Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(x,y,radius,new int[]{rgb,rgb&0xafffffff,rgb&0xffffff},new float[]{0,.21f,1},Shader.TileMode.CLAMP));
         c.drawCircle(x,y,radius,p);p.setShader(null);
     }
     @Override protected void onDraw(Canvas c){
+        if(front && body!=null && !body.isRecycled()){
+            c.drawBitmap(body,(getWidth()-body.getWidth())*.5f,getHeight()*1.015f-body.getHeight(),bodyPaint);
+            return;
+        }
         float k=Math.min(getHeight()/496f,getWidth()/174f);
         c.save();c.translate(getWidth()*.5f,getHeight()-338*k);c.scale(k,k);
         p.setColor(Color.WHITE);
+        if(body!=null&&!body.isRecycled()){
+            if(lights){
+                for(int side=-1;side<=1;side+=2){
+                    c.save();c.scale(side,1);
+                    c.rotate(8,39,30);c.scale(1,3.6f,39,30);
+                    p.setShader(new RadialGradient(39,30,53,new int[]{0xabffdda0,0x53ffe4ac,0x00ffeab6},new float[]{0,.45f,1},Shader.TileMode.CLAMP));
+                    c.drawRect(-14,-23,92,30,p);
+                    p.setShader(null);c.restore();
+                }
+            }
+            rect.set(-66,4,66,310);
+            c.drawBitmap(body,null,rect,bodyPaint);
+            if(lights)for(int side=-1;side<=1;side+=2){
+                c.save();c.scale(side,1);
+                c.scale(1,.72f,39,33);lamp(c,39,33,0xbcffe8b8,33);c.restore();
+                c.save();c.scale(side,1);c.scale(1,.7f,37,296);lamp(c,37,296,0xeaff1b15,32);c.restore();
+            }
+            c.restore();return;
+        }
         for(int d:new int[]{-1,1}){
             c.save();c.scale(d,1);
             if(lights){

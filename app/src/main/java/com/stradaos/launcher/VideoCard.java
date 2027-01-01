@@ -85,7 +85,7 @@ public class VideoCard extends FrameLayout {
     /** «Solo video»: el ícono de cuatro esquinas del «Solo mapa» de Aurora (hacia afuera agranda, hacia adentro vuelve). */
     private Aurora.Corners bigIcon;
     /** 0 en su tarjeta, 1 «Solo video», 2 pantalla completa. */
-    boolean fillCard;
+    boolean fillCard, capsule;
     int mode;
     private final float s;
     /**
@@ -917,6 +917,7 @@ public class VideoCard extends FrameLayout {
         // los controles nunca más angostos que sus 6 botones (con videos verticales se cortaban)
         LayoutParams ul = (LayoutParams) ui.getLayoutParams();
         ul.width = Math.min(cw, Math.max(l.width, Math.round(6 * 54 * s + 16 * s)));
+        if (capsule && mode == 0) ul.width = Math.max(Math.min(cw,Math.round(345*s)),cw-ch);
         ul.height = l.height; ul.gravity = Gravity.CENTER;
         ui.setLayoutParams(ul);
         for (View bi : new View[]{blurImg, blurImg2}) {

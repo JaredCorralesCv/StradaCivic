@@ -2724,6 +2724,7 @@ public class Main extends Activity {
         if(civicBoard==4)a=58;
         if(civicBoard==7)a=249;
         playerArt = new PlayerArt(this,s,asset("ic/music_note.png"));
+        playerArt.civicFade=true;
         if (civicBoard==5) playerArt.setDisc(INNER,CivicLayout.ACCENT[5]);
         else playerArt.setTile(INNER);
         boolean cover=civicBoard==6 || civicBoard==8;
@@ -2856,9 +2857,10 @@ public class Main extends Activity {
 
     private void changeCivicPaint(){
         if(civicVehicle==null)return;
-        int paint=CivicMotion.nextPaint(prefs.getInt("civic_paint",0));
+        int paint=CivicMotion.nextPaint(prefs.getInt("civic_paint",civicVehicle instanceof CivicSedan?1:0));
         prefs.edit().putInt("civic_paint",paint).apply();
         CivicMotion.paint(civicVehicle,paint);
+        civicVehicle.setAlpha(.72f);civicVehicle.animate().alpha(1f).setDuration(280).start();
     }
 
     private void civicChange(int direction){
@@ -2876,6 +2878,7 @@ public class Main extends Activity {
     }
 
     private void civicGlacier(boolean hide){
+        if(civicVehicle!=null)civicVehicle.animate().translationY(hide?-103*s:0).setDuration(340).start();
         CivicMotion.show(civicFloatMusic,!hide,159*s);
         CivicMotion.show(civicFloatWeather,!hide,159*s);
         if(liveMap!=null){
@@ -3101,7 +3104,7 @@ public class Main extends Activity {
             }
             FrameLayout f=card(x,y,w,h,CARD);
             if(id==4 && (tile.type==CivicLayout.MUSIC || tile.type==CivicLayout.WEATHER) && !LIGHT)
-                f.setBackground(round(0xdc102328,21));
+                f.setBackground(round(0xf6102328,21));
             if(id==4 && tile.type==CivicLayout.MUSIC)civicFloatMusic=f;
             if(id==4 && tile.type==CivicLayout.WEATHER)civicFloatWeather=f;
             if(id==7 && tile.type==CivicLayout.MUSIC)civicAtlasPane=f;
@@ -3110,7 +3113,7 @@ public class Main extends Activity {
                 f.setBackgroundColor(Color.TRANSPARENT);
             }else if(id==5 || id==6 || id==8 || id==7){
                 int fill=id==6?(CARD&0xffffff)|0x8a000000:id==7?(CARD&0xffffff)|0xee000000:CARD;
-                GradientDrawable bg=round(fill, id==5 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.CENTER)?163:24);
+                GradientDrawable bg=round(fill, id==5 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.CENTER || tile.type==CivicLayout.VIDEO)?163:24);
                 bg.setStroke(Math.max(1,(int)((id==5 && tile.type==CivicLayout.DIAL?3:2)*s)),id==5?0xeeff3814:0x48ffffff);
                 if(id==5 && !LIGHT && tile.type==CivicLayout.DIAL){
                     bg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
@@ -3142,18 +3145,19 @@ public class Main extends Activity {
                     }else f.setOnClickListener(v -> openVehiclePanel());
                     break;
                 case CivicLayout.PHOTO:
-                    boolean model=id==3 && CarPhoto.useSedan(this) && prefs.getBoolean("civic_sedan",true);
-                    ImageView vehicle=model?new CivicSedan(this):new ImageView(this);
+                    String modelKey=id==4?"civic_front_model":"civic_sedan";
+                    boolean model=CarPhoto.useSedan(this) && prefs.getBoolean(modelKey,true);
+                    ImageView vehicle=model?new CivicSedan(this,id==4):new ImageView(this);
                     if(model){
                         ((CivicSedan)vehicle).lights(prefs.getBoolean("civic_lamps",true));
-                        f.setClipChildren(false);
-                        f.setClipToPadding(false);
+                        f.setClipChildren(id==4);
+                        f.setClipToPadding(id==4);
                     }else vehicle.setImageBitmap(CarPhoto.load(this));
                     civicVehicle=vehicle;
-                    CivicMotion.paint(vehicle,prefs.getInt("civic_paint",0));
+                    CivicMotion.paint(vehicle,prefs.getInt("civic_paint",model?1:0));
                     vehicle.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    if(id==4)vehicle.setScaleX(1.13f);
-                    if(id==4)vehicle.setScaleY(1.13f);
+                    if(id==4 && !model)vehicle.setScaleX(1.13f);
+                    if(id==4 && !model)vehicle.setScaleY(1.13f);
                     View shadow=new View(this);
                     GradientDrawable halo=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x78000000,0x00000000});
                     halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
@@ -3161,14 +3165,14 @@ public class Main extends Activity {
                     shadow.setBackground(halo);
                     shadow.setScaleY(1.32f);
                     place(f,shadow,0,id==3?166:20,w,id==3?328:h);
-                    place(f,vehicle,6,id==3?(model?0:158):-16,w-12,h-(id==3?(model?0:168):0));
+                    place(f,vehicle,6,id==3?(model?0:158):model?0:-16,w-12,h-(id==3?(model?0:168):0));
                     f.setOnClickListener(v -> changeCivicPaint());
                     f.setOnLongClickListener(v -> {
-                        if(id!=3 || !CarPhoto.useSedan(this)){photoMenu();return true;}
+                        if(!CarPhoto.useSedan(this)){photoMenu();return true;}
                         new android.app.AlertDialog.Builder(this).setTitle("Vehículo")
-                            .setItems(new String[]{model?"Usar foto del Civic":"Mostrar sedán completo","Cambiar luces decorativas","Administrar foto"},(dialog,which)->{
-                                if(which==2){photoMenu();return;}
-                                if(which==0)prefs.edit().putBoolean("civic_sedan",!model).apply();
+                            .setItems(id==4?new String[]{model?"Usar foto del Civic":"Mostrar frontal","Administrar foto"}:new String[]{model?"Usar foto del Civic":"Mostrar sedán completo","Cambiar luces decorativas","Administrar foto"},(dialog,which)->{
+                                if(which==2 || (id==4 && which==1)){photoMenu();return;}
+                                if(which==0)prefs.edit().putBoolean(modelKey,!model).apply();
                                 else prefs.edit().putBoolean("civic_lamps",!prefs.getBoolean("civic_lamps",true)).apply();
                                 rebuild();
                             }).show();
@@ -3178,8 +3182,8 @@ public class Main extends Activity {
                 case CivicLayout.SPEED:
                     speedTv=civicLabel(f,"—",id==4?60:30,TEXT,6,id==4?19:0,110,id==4?h-18:43);
                     if(id==4)civicLabel(f,"Velocidad  ·",15,MUTED,12,0,95,22);
-                    civicLabel(f,useMph()?"mph":"km/h",id==4?19:13,SOFT,id==4?112:30,id==4?0:37,62,id==4?h:22);
-                    gpsTv=civicLabel(f,"",14,SOFT,100,0,100,22);
+                    civicLabel(f,useMph()?"mph":"km/h",id==4?19:13,SOFT,id==4?99:30,id==4?69:37,62,id==4?27:22);
+                    gpsTv=civicLabel(f,"",14,SOFT,104,0,52,22);
                     if(id==7){
                         civicSpeedBar=new CivicMeter(this,true);
                         civicSpeedBar.setMax(useMph()?130:210);
@@ -3244,6 +3248,7 @@ public class Main extends Activity {
                 case CivicLayout.VIDEO:
                     videoCard=new VideoCard(this,s,prefs,()->currentKmh(),videoHost);
                     videoCard.fillCard=true;
+                    if(id==5 && SDK>=21){f.setClipToOutline(true);videoCard.capsule=true;}
                     place(f,videoCard,0,0,w,id==5?h-36:h);
                     videoCard.setActive(true);
                     break;
@@ -3290,8 +3295,16 @@ public class Main extends Activity {
             for(int i=headerEnd;i<board.getChildCount();i++){
                 View tile=board.getChildAt(i);
                 if(id==5 && ((FrameLayout.LayoutParams)tile.getLayoutParams()).topMargin>340*s)continue;
-                tile.setTranslationX(civicTransition*70*s);tile.setAlpha(.25f);
-                tile.animate().translationX(0).alpha(1).setDuration(290).start();
+                if(id==5){
+                    if(((FrameLayout.LayoutParams)tile.getLayoutParams()).leftMargin<90*s || tile.getLayoutParams().width<50*s)continue;
+                    tile.setTranslationX(civicTransition*310*s);
+                }else{
+                    if(((FrameLayout.LayoutParams)tile.getLayoutParams()).topMargin>530*s)continue;
+                    tile.setTranslationY((civicTripMode==0?-1:1)*55*s);
+                }
+                tile.setAlpha(.1f);
+                tile.animate().translationX(0).translationY(0).alpha(1).setDuration(345)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
             }
             civicTransition=0;
         }
@@ -4526,6 +4539,7 @@ public class Main extends Activity {
         if (!(premium && Prem.faroFam())) card.addView(new MapView(this, s, crT ? 0 : civicBoard==5 && civicOrbit==0 ? mapW*.5f*s : 20*s).detail(civicBoard), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); if (crT) return; buildAaCardRest(card); startCenterPager(); return; }
         liveMap = new LiveMapView(this, s, crT ? 0 : civicBoard==5 && civicOrbit==0 && Nav.active==null ? mapW*.5f*s : 20*s);
+        liveMap.civicTheme=civicBoard;
         liveMap.soft = crT && SDK >= 21;
         card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
         // Aurora: esquinas redondas de verdad sobre el fondo y el mapa un poco translúcido
@@ -16778,7 +16792,9 @@ public class Main extends Activity {
         if (!fromObd) conv = speedFix(conv);      // la corrección del velocímetro es para el GPS
         if(civicVehicle!=null && civicBoard==4){
             float travel=ok?Math.min(1,Math.max(0,kmh)/115f):0;
-            civicVehicle.animate().translationY(-(travel*35+(civicFold?79:0))*s).setDuration(380).start();
+            float target=-(travel*5+(civicFold?103:0))*s;
+            if(Math.abs(civicVehicle.getTranslationY()-target)>s)
+                civicVehicle.animate().translationY(target).setDuration(340).start();
         }
         if (civicSpeedBar != null) civicSpeedBar.setProgress(ok ? Math.round(conv) : 0);
         if (civicFaceView != null) civicFaceView.speed(ok ? Math.round(kmh < 2 ? 0 : conv) : -1, fromObd);

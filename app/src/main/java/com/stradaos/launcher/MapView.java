@@ -32,43 +32,68 @@ public class MapView extends View {
     private void blocks(Canvas c,float w,float h){
         boolean light=Main.MAP_LIGHT;
         int accent=theme==3?0xffff9941:Main.RED;
-        c.drawColor(light?(theme==4?0xffdfecf7:0xfff1f2f5):0xff1b2028);
+        float t=0;
+        float x=theme==7 && w/s>930?w*.681f:w*.5f,y=h*(theme==4?.42f:.5f);
+        c.drawColor(light?(theme==4?0xffdfecf7:0xfff1f2f5):theme==4?0xff10272e:theme==8?0xff131d37:theme==3?0xff191b1d:0xff1d2129);
+        c.save();c.translate(x,y);c.scale(s,s);
+        float turn=(float)Math.sin(t*.34f+.3f);
+        float scroll=t*34;
         c.save();
-        c.rotate(-10,w/2,h/2);
-        java.util.Random rand=new java.util.Random(12);
-        float cell=82*s;
-        for(float x=-cell;x<w+cell;x+=cell) for(float y=-cell;y<h+cell;y+=cell){
-            fill.setColor(rand.nextInt(12)==1?(light?0xffc2e5d6:0xff1b3a35):light?(theme==4?0xffccdeee:0xffe7e9ec):0xff252a34);
-            c.drawRect(x,y,x+cell-7*s,y+cell-7*s,fill);
-            fill.setColor(light?0x0b243350:0x0affffff);
-            for(int i=0;i<6;i++){
-                float left=x+(4+rand.nextInt(50))*s,top=y+(4+rand.nextInt(50))*s;
-                c.drawRect(left,top,left+14*s,top+11*s,fill);
+        c.rotate(turn*19);c.translate(0,scroll);
+        int first=(int)(-scroll/85)-10;
+        fill.setColor(light?0xffb6dfef:theme==8?0xff192949:0xff142c43);
+        line.reset();line.moveTo(-201,-1800);line.cubicTo(-645,-800,-52,-395,-362,940);
+        road.setColor(fill.getColor());road.setStrokeWidth(52);c.drawPath(line,road);
+        for(int i=-11;i<9;i++)for(int j=first;j<first+20;j++){
+            int seed=(i*1931+j*7919)&65535;
+            float u=i*85+9,v=j*85+9;
+            if(seed%17==0){
+                fill.setColor(light?0xffc2e5d6:theme==8?0xff1c3246:0xff193b30);
+                c.drawRoundRect(new RectF(u,v,u+72,v+105),21,21,fill);
+            }else{
+                fill.setColor(light?0x0e244266:0x0affffff);
+                for(int k=0;k<6;k++){
+                    seed=(seed*571+37)&65535;
+                    float l=u+seed%50,r=v+(seed>>6)%55;
+                    c.drawRect(l,r,l+12+seed%12,r+8+seed%11,fill);
+                }
             }
         }
-        road.setColor(light?0xffffffff:0xff424853);
-        for(float j=-cell;j<w+cell;j+=cell){
-            road.setStrokeWidth(7*s);
-            c.drawLine(j-4*s,-h,j-4*s,2*h,road);
+        int street=light?0xffffffff:theme==4?0xff2e5059:theme==8?0xff344573:theme==3?0xff303337:0xff373d48;
+        int avenue=light?0xffffffff:theme==4?0xff426977:theme==8?0xff586e9e:theme==3?0xff494c51:0xff515b6c;
+        road.setColor(street);road.setStrokeWidth(5);
+        for(int i=-11;i<=11;i++){
+            float a=i*85;
+            line.reset();line.moveTo(a,-1850);line.cubicTo(a-140,-1180,a+146,-740,a,0);line.cubicTo(a-46,245,a+67,420,a,920);c.drawPath(line,road);
         }
-        for(float j=-cell;j<h+cell;j+=cell){
-            road.setStrokeWidth(5*s);
-            c.drawLine(-w,j-4*s,2*w,j-4*s,road);
+        for(int i=first;i<=first+20;i++){
+            float a=i*85;
+            road.setColor(i%4==0?avenue:street);road.setStrokeWidth(i%4==0?12:5);
+            line.reset();line.moveTo(-1100,a);line.cubicTo(-600,a+198,-280,a-135,0,a);line.cubicTo(180,a+71,250,a-58,660,a);c.drawPath(line,road);
+        }
+        if(theme==4||theme>=6){
+            road.setColor(light?0xffffdd92:0xff90733b);road.setStrokeWidth(16);
+            c.drawLine(-1160,-1150,340,590,road);
         }
         c.restore();
-        road.setStrokeWidth(13*s);
-        c.drawLine(-20,h*.79f,w+10,h*.57f,road);
-        c.drawLine(w*.3f,-10,w*.43f,h+20,road);
-        float x=theme==7 && w/s>930?w*.71f:w*.51f,y=h*(theme==4?.42f:.5f);
-        line.reset();line.moveTo(x,y);line.lineTo(x-w*.04f,h*.21f);line.lineTo(w+30,h*.11f);
-        route.setColor(accent);route.setStrokeWidth(8*s);c.drawPath(line,route);
-        route.setColor(0x99ffffff);route.setStrokeWidth(2*s);c.drawPath(line,route);
-        fill.setColor((accent&0xffffff)|0x40000000);c.drawCircle(x,y,36*s,fill);
-        fill.setColor(Color.WHITE);c.drawCircle(x,y,19*s,fill);
-        fill.setColor(accent);c.drawCircle(x,y,17*s,fill);
-        fill.setColor(Color.WHITE);
-        line.reset();line.moveTo(x,y-12*s);line.lineTo(x+9*s,y+10*s);line.lineTo(x,y+5*s);line.lineTo(x-9*s,y+10*s);line.close();
-        c.drawPath(line,fill);
+        line.reset();line.moveTo(24,580);line.cubicTo(-5,290,12,122,0,0);
+        line.cubicTo(-4,-88,turn*49,-158,-14,-440);
+        road.setColor(avenue);road.setStrokeWidth(12);c.drawPath(line,road);
+        float bend=-322+(scroll%510);
+        line.reset();line.moveTo(0,0);
+        if(bend<-43 && theme!=3 && theme!=7){
+            line.cubicTo(0,bend*.25f,turn*12,bend+8,28,bend);
+            line.cubicTo(85,bend-10,196,bend+4,570,bend-128);
+        }else line.cubicTo(-4,-88,turn*49,-158,-14,-440);
+        c.drawPath(line,road);
+        route.setColor(accent);route.setStrokeWidth(8);c.drawPath(line,route);
+        route.setColor(0x90ffffff);route.setStrokeWidth(2);c.drawPath(line,route);
+        fill.setColor((accent&0xffffff)|0x28000000);c.drawCircle(0,0,29,fill);
+        fill.setColor((accent&0xffffff)|0x55000000);c.drawCircle(0,0,21,fill);
+        line.reset();line.moveTo(0,-15);line.lineTo(10,10);line.lineTo(0,5);line.lineTo(-10,10);line.close();
+        fill.setColor(accent);c.drawPath(line,fill);
+        route.setColor(Color.WHITE);route.setStrokeWidth(2.6f);c.drawPath(line,route);
+        c.restore();
     }
 
     public MapView(Context c, float scale, float radiusPx) {

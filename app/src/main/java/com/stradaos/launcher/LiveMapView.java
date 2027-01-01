@@ -2226,13 +2226,16 @@ public class LiveMapView extends View {
         c.restore();
     }
 
+    int civicTheme;
+    private int routeTint(){return civicTheme==3?0xffff9436:Main.RED;}
     private void drawMarker(Canvas c, float x, float y, boolean rotated) {
-        halo.setColor((Main.RED & 0x00FFFFFF) | 0x40000000);
+        halo.setColor((routeTint() & 0x00FFFFFF) | 0x40000000);
         c.save();
         // 2.47.2 (#104): con la vista 3D la flecha y su halo se acuestan sobre la calle (se aplastan con la misma
         // inclinación del mapa) en vez de verse flotando; en 2D, todo igual que siempre
         float k = viewTilt && !markerInMap ? (float) Math.cos(Math.toRadians(tiltV)) : 1f;
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
+        if(civicTheme>=3)c.drawCircle(x,y,29*s,halo);
         c.drawCircle(x, y, 22 * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
         tri.reset();
@@ -2242,7 +2245,7 @@ public class LiveMapView extends View {
         tri.lineTo(x - 10 * s, y + 11 * s);
         tri.close();
         arrow.setStyle(Paint.Style.FILL);
-        arrow.setColor(Main.RED);
+        arrow.setColor(routeTint());
         c.drawPath(tri, arrow);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth(2 * s);
@@ -2375,7 +2378,7 @@ public class LiveMapView extends View {
             }
         }
         routeOut.setColor(MapStyle.routeEdge(Main.MAP_LIGHT));
-        routeIn.setColor(Main.RED);
+        routeIn.setColor(routeTint());
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 
