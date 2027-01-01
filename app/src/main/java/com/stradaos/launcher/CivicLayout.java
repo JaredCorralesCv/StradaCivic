@@ -9,7 +9,7 @@ import java.util.ArrayList;
 final class CivicLayout {
     static final String[] NAMES = {"", "Pulso", "Brisa", "Alba", "Glaciar", "Órbita", "Prisma", "Atlas", "Viaje"};
     static final int[] BASE = {0,0,0,0xff0c0e10,0xff132737,0xff0c0d10,0xff101933,0xff0b1320,0xff09152c};
-    static final int[] TILE = {0,0,0,0xff191b1d,0xff11191d,0xff15161a,0xff293449,0xff192232,0xff1b2b45};
+    static final int[] TILE = {0,0,0,0xff191b1d,0xff11191d,0xff17181c,0xff293449,0xff192232,0xff1b2b45};
     static final int[] ACCENT = {0,0,0,0xffff9436,0xff409be9,0xffff3814,0xffff7957,0xfff94d30,0xffff5735};
     static final int MAP=0, DIAL=1, PHOTO=2, SPEED=3, MUSIC=4, WEATHER=5, SERVICE=6, DOCK=7,
         CLOCK=8, TRIP=9, CENTER=10, SWITCH=11, VIDEO=12, SUMMARY=13;
@@ -43,15 +43,15 @@ final class CivicLayout {
                 add(WEATHER,810+extra,438,188,136);
                 break;
             case 5:
-                if(orbit==0)add(MAP,697+extra,70,301,301);
+                if(orbit==0)add(MAP,686+extra,77,304,304);
                 else add(orbit==1?MAP:VIDEO,100,57,910+extra,330);
                 add(DOCK,12,62,74,526);
                 if(orbit==0){
-                    add(DIAL,115,70,301,301);
-                    add(CENTER,491+extra/2,161,118,118);
+                    add(DIAL,122,77,304,304);
+                    add(CENTER,497+extra/2,170,118,118);
                 }
-                add(MUSIC,100,406,448+extra/2,182);
-                add(SERVICE,560+extra/2,406,452+extra/2,182);
+                add(MUSIC,100,412,448+extra/2,175);
+                add(SERVICE,560+extra/2,412,452+extra/2,175);
                 break;
             case 6:
                 add(MAP,16,16,267+extra*.25f,501);

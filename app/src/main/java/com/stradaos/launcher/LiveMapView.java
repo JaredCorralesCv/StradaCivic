@@ -2381,6 +2381,14 @@ public class LiveMapView extends View {
         routeIn.setColor(routeTint());
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
+        if(civicTheme>=3){
+            float width=routeIn.getStrokeWidth();
+            routeIn.setStrokeWidth(width*.22f);
+            routeIn.setColor(0x90ffffff);
+            c.drawPath(routePath,routeIn);
+            routeIn.setStrokeWidth(width);
+            routeIn.setColor(routeTint());
+        }
 
         // paradas intermedias
         if (!r.waypoints.isEmpty()) {

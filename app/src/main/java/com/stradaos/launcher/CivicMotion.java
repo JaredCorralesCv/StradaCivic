@@ -33,7 +33,7 @@ final class CivicMotion {
         disc=v;
         float start=v.getRotation();
         spin=ObjectAnimator.ofFloat(v,"rotation",start,start+360);
-        spin.setDuration(11200);
+        spin.setDuration(12700);
         spin.setInterpolator(new LinearInterpolator());
         spin.setRepeatCount(ValueAnimator.INFINITE);
         spin.start();
@@ -47,9 +47,10 @@ final class CivicMotion {
         view.animate().cancel();
         if(on){
             view.setVisibility(View.VISIBLE);
-            view.animate().translationY(0).alpha(1).setDuration(260).start();
+            view.animate().translationY(0).alpha(1).setDuration(335)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
         }else{
-            view.animate().translationY(distance).alpha(0).setDuration(220)
+            view.animate().translationY(distance).alpha(0).setDuration(260).setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withEndAction(()->view.setVisibility(View.INVISIBLE)).start();
         }
     }
@@ -71,6 +72,6 @@ final class CivicMotion {
     }
     static GradientDrawable mood(Bitmap image){
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xff050d21,0xff224e84,sample(image,.75f,.58f),0xff071629});
+            new int[]{0xff03081a,0xff122b52,sample(image,.09f,.16f),0xff071629});
     }
 }

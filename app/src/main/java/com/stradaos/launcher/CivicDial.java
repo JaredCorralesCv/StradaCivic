@@ -13,8 +13,13 @@ final class CivicDial extends Gauge {
     private float speed;
     private boolean fix;
     private int display=1;
+    private float needleSpeed;
+    private long needleTime;
     void changeDisplay(){
-        display=display==1?0:display==0?2:1;
+        display=display==1?2:display==2?0:1;
+        animate().cancel();
+        setScaleX(.92f);setScaleY(.92f);setAlpha(.42f);
+        animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(235).start();
         invalidate();
     }
     CivicDial(Context ctx,float scale,int theme,boolean miles) {
@@ -47,7 +52,14 @@ final class CivicDial extends Gauge {
         c.translate(getWidth()/2f,getHeight()/2f+(sport?0:big?17:31)*z);
         c.scale(z,z);
         float start=big?137:148, sweep=540-2*start;
-        float angle=start+sweep*Math.min(1,speed/max);
+        long now=android.os.SystemClock.uptimeMillis();
+        long dt=now-needleTime;needleTime=now;
+        if(!fix || dt>450 || Math.abs(needleSpeed-speed)<.35f)needleSpeed=speed;
+        else {
+            needleSpeed+=(speed-needleSpeed)*(1-(float)Math.exp(-dt/74f));
+            postInvalidateDelayed(16);
+        }
+        float angle=start+sweep*Math.min(1,needleSpeed/max);
         int accent=theme==6?0xffff4020:CivicLayout.ACCENT[theme], ink=Main.TEXT;
         int blank=Main.LIGHT?0xffe2e6ec:0x38ffffff;
         int r=sport?146:150;
@@ -103,30 +115,40 @@ final class CivicDial extends Gauge {
     }
 }
 
-/** Fondo luminoso estático detrás de las tarjetas translúcidas. */
+/** Luz ambiental detrás de las tarjetas translúcidas. */
 final class CivicLights extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int theme;
+    private Bitmap glow;
+    private final long origin=android.os.SystemClock.uptimeMillis();
     CivicLights(Context c,int id){super(c); theme=id;}
     @Override protected void onDraw(Canvas c){
         float w=getWidth(),h=getHeight();
         if(theme==6){
-            java.util.Random rand=new java.util.Random(831);
-            int[] colors={0x904089fb,0x786ac4ff,0x98719eff,0x8875ddd7,0x8575caff};
-            for(int i=0;i<55;i++){
-                float x=w*rand.nextFloat(),y=h*(.28f+.8f*rand.nextFloat()),r=h*(.05f+rand.nextFloat()*.12f);
-                int color=colors[i%colors.length];
-                p.setShader(new RadialGradient(x,y,r,new int[]{color,color,color&0xffffff},new float[]{0,.4f,1},Shader.TileMode.CLAMP));
-                c.drawCircle(x,y,r,p);
+            float t=(android.os.SystemClock.uptimeMillis()-origin)*.00052f;
+            if(!isShown())return;
+            if(glow==null){
+                glow=Bitmap.createBitmap(180,110,Bitmap.Config.ARGB_8888);
+                Canvas g=new Canvas(glow);
+                p.setShader(new RadialGradient(90,55,55,new int[]{0xcc90e4ff,0x994eacff,0x003f86ff},new float[]{0,.36f,1},Shader.TileMode.CLAMP));
+                g.drawCircle(90,55,55,p);p.setShader(null);p.setFilterBitmap(true);
             }
+            for(int i=0;i<6;i++){
+                float x=w*(.34f+i*.105f+.11f*(float)Math.sin(.7f*t+i));
+                float y=h*(.38f+.18f*(float)Math.cos(t+i*.92f));
+                c.save();c.translate(x,y);c.rotate(-23+12*(float)Math.sin(t+i*.64f));
+                c.scale(w/202f,h/325f);p.setAlpha(i==1?185:115);
+                c.drawBitmap(glow,-90,-55,p);c.restore();
+            }
+            if(!Main.LIGHT && getWindowVisibility()==VISIBLE)postInvalidateDelayed(50);
         } else if(theme==5){
             float k=h/600;
-            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x63ff3506,0x00ff380c,Shader.TileMode.CLAMP));
+            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x45ff3506,0x00ff380c,Shader.TileMode.CLAMP));
             c.drawCircle(w/2+38*k,220*k,160*k,p);p.setShader(null);
-            RectF frame=new RectF(94*k,49*k,w-8*k,393*k);
+            RectF frame=new RectF(99*k,56*k,w-12*k,402*k);
             p.setStyle(Paint.Style.STROKE);
             for(int i=22;i>=1;i--){
-                p.setColor(i==1?0xbdff411d:0x06ff3100);
+                p.setColor(i==1?0xbdff2211:0x03ff3100);
                 p.setStrokeWidth(i*k);
                 c.drawRoundRect(frame,176*k,176*k,p);
             }

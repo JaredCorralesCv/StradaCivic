@@ -7,7 +7,8 @@ import android.view.View;
 /** Emblema de Órbita. */
 final class CivicBadge extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    CivicBadge(Context c){super(c);setContentDescription("Monitor del Civic");}
+    private final Bitmap logo;
+    CivicBadge(Main c){super(c);logo=c.asset("logo.png");setContentDescription("Monitor del Civic");}
     @Override protected void onDraw(Canvas c){
         float r=getWidth()*.5f;
         c.save();
@@ -21,6 +22,11 @@ final class CivicBadge extends View {
         c.drawCircle(0,0,51,paint);
         paint.setColor(0xff0b0c0d);
         c.drawCircle(0,0,39,paint);
+        if(logo!=null && !logo.isRecycled()){
+            Path clip=new Path();clip.addCircle(0,0,50,Path.Direction.CW);c.clipPath(clip);
+            paint.setFilterBitmap(true);paint.setColor(Color.WHITE);
+            c.drawBitmap(logo,null,new RectF(-51,-51,51,51),paint);c.restore();return;
+        }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(8);
         paint.setColor(Color.WHITE);

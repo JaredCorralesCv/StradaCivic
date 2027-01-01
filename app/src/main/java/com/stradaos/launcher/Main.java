@@ -2672,7 +2672,13 @@ public class Main extends Activity {
         if(civicSummary!=null)civicSummary.setText(Obd.tripValue(this,"km")+"   ·   "+Obd.tripValue(this,"moving"));
         if (civicTime != null) {
             civicTime.setText(civicBoard==7 ? timeTv.getText().toString().replaceFirst(" ","\n") : timeTv.getText());
-            civicDate.setText(dateTv.getText());
+            civicDate.setText(civicBoard==6?I18n.sdf("EEE d MMM").format(clockDemo!=null?clockDemo:new Date()):dateTv.getText());
+            if(civicBoard==6){
+                android.text.SpannableString clock=new android.text.SpannableString(timeTv.getText());
+                int space=clock.toString().indexOf(' ');
+                if(space>0)clock.setSpan(new android.text.style.RelativeSizeSpan(.46f),space,clock.length(),33);
+                civicTime.setText(clock);
+            }
             if(civicBoard==5){
                 String temp=weatherNow!=null && prefs.getBoolean("weather_on",true)?"    ☁  "+Math.round(weatherNow.temp)+"°":"";
                 civicTime.setText(timeTv.getText()+temp+"    "+new java.text.SimpleDateFormat("EEE d MMM",I18n.loc).format(clockDemo!=null?clockDemo:new Date()));
@@ -2722,6 +2728,7 @@ public class Main extends Activity {
         boolean tall = h>240, thin = h<120;
         float a = tall ? Math.min(w-38,h-172) : thin ? h-14 : Math.min(w*.31f,h-28);
         if(civicBoard==4)a=58;
+        if(civicBoard==5)a=h-10;
         if(civicBoard==7)a=249;
         playerArt = new PlayerArt(this,s,asset("ic/music_note.png"));
         playerArt.civicFade=true;
@@ -2746,6 +2753,7 @@ public class Main extends Activity {
             place(panel,playerArt,0,0,w,h);
         }else if(civicBoard==7)place(panel,playerArt,65,42,a,a);
         else if(civicBoard==4)place(panel,playerArt,12,12,a,a);
+        else if(civicBoard==5)place(panel,playerArt,0,5,a,a);
         else place(panel,playerArt,tall?(w-a)/2:10,tall?12:(h-a)/2,a,a);
         float x=tall?12:a+20, tw=w-x-(thin?172:12), y=tall?a+16:thin?(h-50)/2:12;
         if(cover){ x=20;tw=w-(thin?202:40);y=thin?22:h-159; }
@@ -2754,6 +2762,7 @@ public class Main extends Activity {
         if(civicBoard==7){x=65;tw=w-84;y=302;}
         if(civicBoard==3){playerArt.setTranslationX(161*s);x+=161;tw=w-x-219;}
         if(civicBoard==4)y=12;
+        if(civicBoard==5){x=171;tw=w-x-14;y=15;}
         trackTv=civicLabel(panel,"",compact?15:cover?22:18,cover?Color.WHITE:TEXT,x,y,tw,26);
         artistTv=civicLabel(panel,"",15,cover?0xffeeeeee:SOFT,x,y+27,tw,22);
         trackTv.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);
@@ -2780,6 +2789,7 @@ public class Main extends Activity {
         if(civicBoard==3)mid=85;
         if(civicBoard==4)mid=79;
         if(civicBoard==7){cy=h-95;mid=x+tw/2;}
+        if(civicBoard==5)cy=h-40;
         String[] symbols={"skip_previous","play_arrow","skip_next"};
         int[] keys={KeyEvent.KEYCODE_MEDIA_PREVIOUS,KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,KeyEvent.KEYCODE_MEDIA_NEXT};
         for(int i=0;i<3;i++){
@@ -2815,14 +2825,22 @@ public class Main extends Activity {
             civicTime.setBackground(round(CARD,22));
             civicDate=new TextView(this);
         }
-        float step=(rail?h:w)/dockCount;
+        boolean atlasRail=civicBoard==7 && rail;
+        float step=atlasRail?Math.min(53,(h-68)/(dockCount+1)):(rail?h:w)/dockCount;
+        if(atlasRail){
+            View go=circleIcon("navigation",Math.min(43,(int)step-2),21,0xff169d59);
+            float side=Math.min(43,(int)step-2);
+            place(f,go,(w-side)/2,(step-side)/2,side,side);
+            go.setContentDescription("Navegación");go.setOnClickListener(v->openNavMenu());
+        }
         for (int i=0;i<dockCount;i++) {
             final int slot=i;
             String target=dockTarget(i);
             String action=target.startsWith("fn:")?target.substring(3):dockDefault(i);
             FrameLayout item=new FrameLayout(this);
             float iw=rail?w:step, ih=rail?step:h;
-            place(f,item,rail?0:i*step,rail?i*step:0,iw,ih);
+            float row=atlasRail?(i==dockCount-1?h-2*step:i==dockCount-2?h-step:(i+1)*step):i*step;
+            place(f,item,rail?0:i*step,rail?row:0,iw,ih);
             boolean label=dockLabels && ih>=66 && iw>=72;
             float size=Math.min(26,Math.min(iw,ih)*.52f);
             ImageView glyph=icon(dockFn(action)[2],size);
@@ -2832,7 +2850,7 @@ public class Main extends Activity {
             }
             if(civicBoard==7){
                 int[] colors={0xff11955b,0xffcf710e,0xff256adc,0xffc93470,0xff2171ce,0xff008e91};
-                glyph.setBackground(round(colors[i%6],24));
+                glyph.setBackground(round(i>=dockCount-2?(i==dockCount-1?BTN:Color.TRANSPARENT):colors[(i+1)%6],24));
                 int pad=(int)(9*s);
                 glyph.setPadding(pad,pad,pad,pad);
                 glyph.setColorFilter(Color.WHITE);
@@ -3114,7 +3132,12 @@ public class Main extends Activity {
             }else if(id==5 || id==6 || id==8 || id==7){
                 int fill=id==6?(CARD&0xffffff)|0x8a000000:id==7?(CARD&0xffffff)|0xee000000:CARD;
                 GradientDrawable bg=round(fill, id==5 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.CENTER || tile.type==CivicLayout.VIDEO)?163:24);
-                bg.setStroke(Math.max(1,(int)((id==5 && tile.type==CivicLayout.DIAL?3:2)*s)),id==5?0xeeff3814:0x48ffffff);
+                bg.setStroke(Math.max(1,(int)((id==5 && tile.type==CivicLayout.DIAL?3:2)*s)),id==5?(tile.type==CivicLayout.DIAL?0xeeff2214:0x56bc341d):0x48ffffff);
+                if(id==6 && (tile.type==CivicLayout.DIAL || tile.type==CivicLayout.SERVICE)){
+                    float r=24*s;
+                    bg.setCornerRadii(tile.type==CivicLayout.DIAL?new float[]{r,r,r,r,0,0,0,0}:new float[]{0,0,0,0,r,r,r,r});
+                    bg.setStroke(0,Color.TRANSPARENT);
+                }
                 if(id==5 && !LIGHT && tile.type==CivicLayout.DIAL){
                     bg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
                     bg.setColors(new int[]{0xff08090c,0xff14172d,0xff1b203b});
@@ -3253,7 +3276,7 @@ public class Main extends Activity {
                     videoCard.setActive(true);
                     break;
                 case CivicLayout.SUMMARY:
-                    civicTime=civicLabel(f,"",26,TEXT,4,10,155,48);
+                    civicTime=new CivicClock(this);place(f,civicTime,4,10,155,48);
                     civicDate=civicLabel(f,"",12,SOFT,5,58,157,30);
                     civicSummary=civicLabel(f,"",15,TEXT,165,16,195,69);
                     carGauge=new CivicDial(this,s,6,useMph());
@@ -3267,8 +3290,8 @@ public class Main extends Activity {
             }
         }
         if(id==5){
-            civicTime=civicLabel(board,"",15,TEXT,415+ex/2,352,275,33);
-            civicTime.setBackground(round(LIGHT?0xdaffffff:0xd7252121,12));
+            civicTime=civicLabel(board,"",15,TEXT,415+ex/2,359,275,33);
+            civicTime.setBackground(round(LIGHT?0xdaffffff:0xd7252121,8));
             civicDate=new TextView(this);
             for(int i=0;i<3;i++){
                 final int page=i;
@@ -3297,13 +3320,13 @@ public class Main extends Activity {
                 if(id==5 && ((FrameLayout.LayoutParams)tile.getLayoutParams()).topMargin>340*s)continue;
                 if(id==5){
                     if(((FrameLayout.LayoutParams)tile.getLayoutParams()).leftMargin<90*s || tile.getLayoutParams().width<50*s)continue;
-                    tile.setTranslationX(civicTransition*310*s);
+                    tile.setTranslationX(civicTransition*165*s);
                 }else{
                     if(((FrameLayout.LayoutParams)tile.getLayoutParams()).topMargin>530*s)continue;
                     tile.setTranslationY((civicTripMode==0?-1:1)*55*s);
                 }
-                tile.setAlpha(.1f);
-                tile.animate().translationX(0).translationY(0).alpha(1).setDuration(345)
+                tile.setAlpha(.48f);
+                tile.animate().translationX(0).translationY(0).alpha(1).setDuration(285)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.4f)).start();
             }
             civicTransition=0;

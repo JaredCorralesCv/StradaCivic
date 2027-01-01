@@ -18,8 +18,9 @@ final class CivicTiles extends View {
         if(services==null||services.size()<2)return;
         current=(current+dir+services.size())%services.size();
         invalidate();
-        setTranslationY(dir*14*scale);
-        animate().translationY(0).setDuration(220).start();
+        animate().cancel();
+        setTranslationY(dir*32*scale);setAlpha(.42f);
+        animate().translationY(0).alpha(1).setDuration(290).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
     private Weather.Now weather;
     CivicTiles(Main main,int id,float scale) {
@@ -63,7 +64,13 @@ final class CivicTiles extends View {
                 }
             }else if(id==8){
                 p.setTextAlign(Paint.Align.RIGHT);
-                label(c,"Próximo mantenimiento",w-14,33,15,ink,w-30,true);
+                label(c,"Próximo mantenimiento",w-23,33,15,ink,w-36,true);
+                if(services.size()>1){
+                    float pos=59+current*(h-139)/(services.size()-1f);
+                    p.setColor(0x50aaaabb);c.drawRect(w-9,59,w-7,h-44,p);
+                    box.set(w-13,pos,w-3,pos+34);p.setColor(0x38ffffff);c.drawRoundRect(box,5,5,p);
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);p.setColor(sub);c.drawRoundRect(box,5,5,p);p.setStyle(Paint.Style.FILL);
+                }
                 for(int i=1;i<Math.min(3,services.size());i++){
                     String[] row=services.get((current+(i==1?services.size()-1:1))%services.size()).split("   ·   ",2);
                     if(row.length==2){

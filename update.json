@@ -1,5 +1,5 @@
 {
-  "version": "2.64.1",
-  "notes": "Alba y Glaciar estrenan modelos de carro con acceso a tu foto mediante pulsación larga. Los seis temas mejoran las carátulas, el marcador del mapa y las transiciones. Órbita ajusta el reproductor a la pantalla panorámica.",
-  "sha256": "42b6e02d04ded7aadda9cfc2ced4a6c7d66b91821aa29600966a4e7d28f113fa"
+  "version": "2.64.2",
+  "notes": "Emblema de Strada para Órbita, acceso a navegación en Atlas, fondo animado en Prisma y selector de mantenimiento en Viaje. Mejoras en el contraste de las rutas y el movimiento de los instrumentos.",
+  "sha256": "98f4b1c8a65c496410a2d36b81844d759d19175f698730217b82bf40b92cc728"
 }

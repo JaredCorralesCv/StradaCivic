@@ -4,6 +4,12 @@ Launcher Android para el Honda Civic 2008 con motor R18 y transmisión automáti
 
 [Descargar el APK más reciente](https://github.com/JaredCorralesCv/StradaCivic/releases/latest)
 
+## Novedades de 2.64.2
+
+Órbita incorpora el emblema de Strada incluido en el proyecto, instrumentos centrados y una carátula más grande. Atlas añade un botón de navegación en la barra lateral. Prisma muestra una iluminación azul en movimiento y alterna entre aguja, cifra y arco. Viaje identifica el mantenimiento seleccionado con una barra lateral. Ahora la aguja suaviza los cambios entre lecturas y la cifra sigue mostrando la última velocidad recibida.
+
+Las rutas reales conservan sus coordenadas y muestran una línea central de contraste. Los trazados de ejemplo de las capturas y sus carátulas pertenecen a la demostración. La aplicación instalada usa la ubicación y las portadas del reproductor del usuario.
+
 ## Novedades de 2.64.1
 
 Alba y Glaciar usan las vistas cenital y frontal de los vehículos que incluye StradaOS. Mantén pulsado el vehículo para alternar entre el modelo y la foto del Civic. Si ya elegiste una foto personalizada, se conserva. Las luces de Alba son decorativas.
