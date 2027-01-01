@@ -34,13 +34,13 @@ final class CivicLayout {
                 add(DOCK,450+extra/2,534,428,48);
                 break;
             case 4:
-                add(MAP,480,56,532+extra,532);
-                add(DOCK,12,94,58,456);
-                add(PHOTO,82,56,386,306);
-                add(SPEED,82,362,386,100);
-                add(SERVICE,94,472,362,104);
-                add(MUSIC,494,438,304+extra,136);
-                add(WEATHER,810+extra,438,188,136);
+                add(MAP,486,56,522+extra,528);
+                add(DOCK,15,114,56,412);
+                add(PHOTO,86,56,388,306);
+                add(SPEED,86,366,388,100);
+                add(SERVICE,102,470,356,100);
+                add(MUSIC,501,438,298+extra,132);
+                add(WEATHER,811+extra,438,182,132);
                 break;
             case 5:
                 if(orbit==0)add(MAP,686+extra,77,304,304);

@@ -35,10 +35,10 @@ public class MapView extends View {
     private final float[] point=new float[2], tangent=new float[2];
     private void blocks(Canvas c,float w,float h){
         boolean light=Main.MAP_LIGHT;
-        int accent=theme==3?0xffff9941:Main.RED;
+        int accent=theme==3?0xffff9941:theme==4?0xffff3919:Main.RED;
         float t=theme==4?6:theme==7?5:1;
 
-        float x=theme==7 && w/s>930?w*.681f:w*.5f,y=h*(theme==4?.44f:.5f);
+        float x=theme==7 && w/s>930?w*.681f:w*.5f,y=h*(theme==4?.42f:.5f);
         c.drawColor(light?(theme==4?0xffdfecf7:0xfff1f2f5):theme==4?0xff10272e:theme==8?0xff131d37:theme==3?0xff191b1d:0xff1d2129);
         c.save();c.translate(x,y);c.scale(s,s);
         if(itinerary.isEmpty()){
@@ -109,10 +109,10 @@ public class MapView extends View {
         route.setColor(0x80ffffff);route.setStrokeWidth(1.5f);c.drawPath(remaining,route);
 
         c.restore();
-        if(theme!=3){fill.setColor((accent&0xffffff)|0x28000000);c.drawCircle(0,0,29,fill);}
+        if(theme!=3 && theme!=4){fill.setColor((accent&0xffffff)|0x28000000);c.drawCircle(0,0,29,fill);}
         fill.setColor(theme==3?0x83ff902b:(accent&0xffffff)|0x55000000);c.drawCircle(0,0,21,fill);
         line.reset();line.moveTo(0,-15);line.lineTo(10,10);line.lineTo(0,5);line.lineTo(-10,10);line.close();
-        fill.setColor(theme==3?0xafffa344:accent);c.drawPath(line,fill);
+        fill.setColor(theme==3?0xafffa344:theme==4?0x99ff381a:accent);c.drawPath(line,fill);
         route.setColor(Color.WHITE);route.setStrokeWidth(theme==3?2.5f:2.6f);c.drawPath(line,route);
         c.restore();
     }

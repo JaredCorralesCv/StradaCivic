@@ -1,5 +1,5 @@
 {
-  "version": "2.64.4",
-  "notes": "Civic Alba a 1024 × 600. Mejoras de legibilidad en el velocímetro, los faros, el GPS y el mapa. Ajustes de iconos, clima, mantenimiento, música y barra inferior.",
-  "sha256": "496c1a840b65869942e81b8a1b32d50005a7d0447681beb64b3233700af5cd97"
+  "version": "2.64.5",
+  "notes": "Glaciar a 1024 × 600. Música y clima visibles al iniciar, encuadre del vehículo, indicador GPS y velocidad alineados. Barra superior, dock y mapa más compactos.",
+  "sha256": "85edde42128f98738f44679ad245dc697e5bfd4076e56ec0358e5ef296fa338b"
 }
