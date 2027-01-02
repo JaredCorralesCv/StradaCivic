@@ -1,5 +1,5 @@
 {
-  "version": "2.64.5",
-  "notes": "Glaciar a 1024 × 600. Música y clima visibles al iniciar, encuadre del vehículo, indicador GPS y velocidad alineados. Barra superior, dock y mapa más compactos.",
-  "sha256": "85edde42128f98738f44679ad245dc697e5bfd4076e56ec0358e5ef296fa338b"
+  "version": "2.64.6",
+  "notes": "Órbita a 1024 × 600. Nuevo marco del carrusel, velocímetro, mapa y reproductor de video con controles compactos. Mantén pulsado el video para ver los controles adicionales.",
+  "sha256": "126f9dbbda0be8972c4af3a522b54b7537a9aa69cd4329ba6a5cee5acfb75033"
 }

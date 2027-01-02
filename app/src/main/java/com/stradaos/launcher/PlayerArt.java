@@ -76,6 +76,7 @@ public class PlayerArt extends View {
     }
 
     /** Sport Cockpit: carátula redonda que llena la vista, con un resplandor del acento alrededor (sin anillo). */
+    boolean orbitDisc;
     private boolean disc;
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int glowColor;
@@ -89,7 +90,7 @@ public class PlayerArt extends View {
     }
 
     private void drawDisc(Canvas c, float w, float h) {
-        float cx = w / 2f, cy = h / 2f, R = Math.min(w, h) / 2f, ra = R * 0.80f;
+        float cx = w / 2f, cy = h / 2f, R = Math.min(w, h) / 2f, ra = R * (orbitDisc?.835f:.80f);
         // resplandor con trazos cada vez más anchos y tenues (sin degradado: el emulador de Android 14 dibuja rayas
         // con los radiales que no empiezan en el centro y se ha llegado a caer)
         glow.setShader(null);
@@ -98,9 +99,10 @@ public class PlayerArt extends View {
         for (int i = 0; i < 4; i++) {
             float wdt = band * (0.35f + 0.22f * i);
             glow.setStrokeWidth(wdt);
-            glow.setColor(Aurora.a(glowColor, 0.30f - 0.065f * i));
+            glow.setColor(Aurora.a(glowColor, orbitDisc?.10f-.022f*i:.30f-.065f*i));
             c.drawCircle(cx, cy, ra + wdt / 2, glow);
         }
+        if(orbitDisc){glow.setColor(0x9aff3914);glow.setStrokeWidth(2*s);c.drawCircle(cx,cy,ra+s,glow);}
         glow.setStyle(Paint.Style.FILL);
         if (bitmap != null && !bitmap.isRecycled()) {
             BitmapShader sh = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);

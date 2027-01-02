@@ -43,15 +43,15 @@ final class CivicLayout {
                 add(WEATHER,811+extra,438,182,132);
                 break;
             case 5:
-                if(orbit==0)add(MAP,686+extra,77,304,304);
-                else add(orbit==1?MAP:VIDEO,100,57,910+extra,330);
-                add(DOCK,12,62,74,526);
+                if(orbit==0)add(MAP,682+extra,79,300,300);
+                else add(orbit==1?MAP:VIDEO,102,58,906+extra,342);
+                add(DOCK,15,58,74,526);
                 if(orbit==0){
-                    add(DIAL,122,77,304,304);
+                    add(DIAL,128,79,300,300);
                     add(CENTER,497+extra/2,170,118,118);
                 }
-                add(MUSIC,100,412,448+extra/2,175);
-                add(SERVICE,560+extra/2,412,452+extra/2,175);
+                add(MUSIC,104,410,444+extra/2,174);
+                add(SERVICE,560+extra/2,410,446+extra/2,174);
                 break;
             case 6:
                 add(MAP,16,16,267+extra*.25f,501);

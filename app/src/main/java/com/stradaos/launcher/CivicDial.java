@@ -73,7 +73,14 @@ final class CivicDial extends Gauge {
             p.setColor(analog?ink:blank);
             c.drawArc(arc,start,sweep,false,p);
         }
-        if(fix && speed>0 && !analog) {
+        if(sport){
+            arc.set(-144,-144,144,144);
+            p.setColor(0x30ff380d);p.setStrokeWidth(17);
+            c.drawArc(arc,start+sweep*.8f,sweep*.2f,false,p);
+            p.setColor(accent);p.setStrokeWidth(13);
+            c.drawArc(arc,start+sweep*.8f,sweep*.2f,false,p);
+        }
+        if(fix && speed>0 && !analog && !sport) {
             if(simple){
                 for(int k=3;k>0;k--){
                     p.setStrokeWidth(12+3*k);
@@ -89,7 +96,7 @@ final class CivicDial extends Gauge {
                 p.setStrokeWidth(8);
             }
             p.setColor(accent);
-            c.drawArc(arc,sport?start+sweep-(angle-start):start,angle-start,false,p);
+            c.drawArc(arc,start,angle-start,false,p);
         }
         p.setStrokeCap(Paint.Cap.BUTT);
         p.setStyle(Paint.Style.FILL);
@@ -107,7 +114,7 @@ final class CivicDial extends Gauge {
                 c.drawLine(dx*136,dy*136,dx*end,dy*end,p);
             }else if(theme!=6 || display==1)c.drawLine(dx*135,dy*135,dx*(major?121:128),dy*(major?121:128),p);
             if(major && (big || i%4==0 || v==max))
-                text(c,String.valueOf(v),dx*(simple?95:105),dy*(simple?95:105)+5,simple?19:theme==6?17:big?13:16,simple?Main.SOFT:sport?Main.MUTED:ink,false);
+                text(c,String.valueOf(v),dx*(simple?95:sport?99:105),dy*(simple?95:sport?99:105)+5,simple?19:theme==6?17:big?13:16,simple?Main.SOFT:sport?Main.MUTED:ink,false);
         }
         if(fix && !big){
             c.save(); c.rotate(angle);
@@ -118,7 +125,11 @@ final class CivicDial extends Gauge {
                 pointer.reset();pointer.moveTo(0,-4);pointer.lineTo(65,-1.1f);
                 pointer.lineTo(65,1.1f);pointer.lineTo(0,4);pointer.close();
                 c.drawPath(pointer,p);
-            }else c.drawLine(sport?86:theme==6 && display!=1?117:0,0,134,0,p);
+            }else if(sport){
+                pointer.reset();pointer.moveTo(116,-3.7f);pointer.lineTo(141,-1);pointer.lineTo(141,1);pointer.lineTo(116,3.7f);pointer.close();
+                p.setColor(0xffff3a13);c.drawPath(pointer,p);
+                if(angle>=start+sweep*.8f){p.setColor(0xffffdbbc);p.setStrokeWidth(1.7f);c.drawLine(119,0,141,0,p);}
+            }else c.drawLine(theme==6 && display!=1?117:0,0,134,0,p);
             c.restore();
             if(analog){p.setColor(ink);c.drawCircle(0,0,10,p);}
         }
@@ -126,8 +137,13 @@ final class CivicDial extends Gauge {
         if(simple || theme==6 && display==1) text(c,val+" "+unit,0,78,20,Main.SOFT,false);
         else if(sport){
             p.setTextSkewX(-.17f);
-            text(c,val,-20,22,66,ink,true);
-            text(c,unit,58,22,17,Main.SOFT,false);
+            float size=val.length()>2?55:70;
+            p.setTextSize(size);p.setTypeface(Typeface.DEFAULT_BOLD);
+            float valueWidth=p.measureText(val);
+            p.setTextSize(19);p.setTypeface(Typeface.DEFAULT);
+            float unitWidth=p.measureText(unit);
+            text(c,val,-(unitWidth+7)/2,22,size,ink,true);
+            text(c,unit,(valueWidth+7)/2,22,19,Main.MUTED,false);
             p.setTextSkewX(0);
         } else {
             text(c,val,0,big?35:52,big?84:66,ink,!big);
@@ -165,14 +181,15 @@ final class CivicLights extends View {
             if(!Main.LIGHT && getWindowVisibility()==VISIBLE)postInvalidateDelayed(50);
         } else if(theme==5){
             float k=h/600;
-            p.setShader(new RadialGradient(w/2+38*k,220*k,160*k,0x45ff3506,0x00ff380c,Shader.TileMode.CLAMP));
-            c.drawCircle(w/2+38*k,220*k,160*k,p);p.setShader(null);
-            RectF frame=new RectF(99*k,56*k,w-12*k,402*k);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new RadialGradient(w/2+43*k,229*k,188*k,0x38ff3506,0x00ff380c,Shader.TileMode.CLAMP));
+            c.drawCircle(w/2+43*k,229*k,188*k,p);p.setShader(null);
+            RectF frame=new RectF(102*k,58*k,w-16*k,400*k);
             p.setStyle(Paint.Style.STROKE);
-            for(int i=22;i>=1;i--){
-                p.setColor(i==1?0xbdff2211:0x03ff3100);
+            for(int i=56;i>=4;i-=4){
+                p.setColor(0x02ff2900);
                 p.setStrokeWidth(i*k);
-                c.drawRoundRect(frame,176*k,176*k,p);
+                c.drawRoundRect(frame,171*k,171*k,p);
             }
         }
     }

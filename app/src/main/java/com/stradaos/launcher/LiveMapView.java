@@ -2227,7 +2227,7 @@ public class LiveMapView extends View {
     }
 
     int civicTheme;
-    private int routeTint(){return civicTheme==3?0xffff9436:civicTheme==4?0xffff3919:Main.RED;}
+    private int routeTint(){return civicTheme==3?0xffff9436:civicTheme==4 || civicTheme==5?0xffff3919:Main.RED;}
     private void drawMarker(Canvas c, float x, float y, boolean rotated) {
         halo.setColor((routeTint() & 0x00FFFFFF) | 0x40000000);
         c.save();
@@ -2236,7 +2236,7 @@ public class LiveMapView extends View {
         float k = viewTilt && !markerInMap ? (float) Math.cos(Math.toRadians(tiltV)) : 1f;
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
         if(civicTheme==3)halo.setColor(0x83ff902b);
-        if(civicTheme>4)c.drawCircle(x,y,29*s,halo);
+        if(civicTheme>5)c.drawCircle(x,y,29*s,halo);
         c.drawCircle(x, y, 22 * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
         tri.reset();
@@ -2246,7 +2246,7 @@ public class LiveMapView extends View {
         tri.lineTo(x - 10 * s, y + 11 * s);
         tri.close();
         arrow.setStyle(Paint.Style.FILL);
-        arrow.setColor(civicTheme==3?0xafffa344:civicTheme==4?0x99ff381a:routeTint());
+        arrow.setColor(civicTheme==3?0xafffa344:civicTheme==4 || civicTheme==5?0x99ff381a:routeTint());
         c.drawPath(tri, arrow);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth((civicTheme==3 || civicTheme==4?2.5f:2)*s);

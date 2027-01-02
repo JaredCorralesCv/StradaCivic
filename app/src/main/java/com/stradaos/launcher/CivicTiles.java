@@ -32,7 +32,7 @@ final class CivicTiles extends View {
     void forecast(Weather.Now n){ weather=n; invalidate(); }
     private static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private void label(Canvas c,String text,float x,float y,float size,int color,float max,boolean bold){
-        p.setColor(color); p.setTypeface(bold?Typeface.DEFAULT_BOLD:id==4 && size==29?MEDIUM:id==3 && p.getTextAlign()==Paint.Align.RIGHT?MEDIUM:Typeface.DEFAULT);
+        p.setColor(color); p.setTypeface(id==5?MEDIUM:bold?Typeface.DEFAULT_BOLD:id==4 && size==29?MEDIUM:id==3 && p.getTextAlign()==Paint.Align.RIGHT?MEDIUM:Typeface.DEFAULT);
         p.setTextSize(size);
         float width=p.measureText(text);
         if(width>max)p.setTextSize(size*max/width);
@@ -50,7 +50,7 @@ final class CivicTiles extends View {
         float w=getWidth()/scale,h=getHeight()/scale;
         c.save(); c.scale(scale,scale);
         p.setTextAlign(Paint.Align.LEFT);
-        int ink=Main.TEXT, sub=Main.SOFT, warn=Main.LIGHT?0xffa65600:id==4?0xffffa326:id==3?0xffff993b:0xffffb438;
+        int ink=Main.TEXT, sub=Main.SOFT, warn=Main.LIGHT?0xffa65600:id==5?0xffffa52c:id==4?0xffffa326:id==3?0xffff993b:0xffffb438;
         if(services!=null){
             if(id==7){
                 for(int i=0;i<Math.min(4,services.size());i++){
@@ -102,12 +102,12 @@ final class CivicTiles extends View {
                 }
             } else {
                 int n=Math.min(services.size(),id==6?1:id==5?3:4);
-                float start=id==6?0:id==3?34:38;
-                if(id==5){p.setColor(Main.INNER);box.set(14,10,235,36);c.drawRoundRect(box,13,13,p);p.setColor(Main.RED);c.drawCircle(28,23,3.5f,p);}
-                if(start>0)label(c,id==5?"PRÓXIMOS MANTENIMIENTOS":"Mantenimientos",id==5?39:17,id==5?27:25,id==5?12:16,id==5?Main.MUTED:ink,w-32,true);
+                float start=id==6?0:id==3?34:id==5?50:38;
+                if(id==5){p.setColor(Main.LIGHT?Main.INNER:0xff202126);box.set(16,13,228,38);c.drawRoundRect(box,13,13,p);p.setColor(Main.RED);c.drawCircle(31,25,3.5f,p);}
+                if(start>0)label(c,id==5?"PRÓXIMOS MANTENIMIENTOS":"Mantenimientos",id==5?42:17,id==5?30:25,id==5?11:16,id==5?Main.MUTED:ink,w-32,true);
                 for(int i=0;i<n;i++){
                     String[] pair=services.get(i).split("   ·   ",2);
-                    float y=start+(h-start-(id==3?10:6))*(i+.5f)/n+5;
+                    float y=start+(h-start-(id==3?10:id==5?16:6))*(i+.5f)/n+5;
                     p.setColor(i<2?warn:id==3 && !Main.LIGHT?0xffa1a8b2:Main.MUTED);
                     if(id==3){box.set(17,y-14,21,y+4);c.drawRoundRect(box,2,2,p);}else c.drawCircle(20,y-5,3,p);
                     int left=33;
@@ -120,7 +120,7 @@ final class CivicTiles extends View {
                     }
                     label(c,pair[0],left,y,15,ink,w*.50f,id==5);
                     p.setTextAlign(Paint.Align.RIGHT);
-                    if(pair.length>1)label(c,pair[1],w-(id==3?18:15),y,id==3?15:16,i<2?warn:sub,w*.28f,id!=3);
+                    if(pair.length>1)label(c,pair[1],w-(id==3?18:15),y,id==3 || id==5?15:16,i<2?warn:id==5?Main.MUTED:sub,w*.28f,id!=3);
                     p.setTextAlign(Paint.Align.LEFT);
                 }
             }

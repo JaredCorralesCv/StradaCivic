@@ -297,7 +297,41 @@ public class VideoCard extends FrameLayout {
         empty.setVisibility(GONE);
     }
 
-    /** Video liso con esquinas de este radio, para una tarjeta que ya trae su propio marco. */
+    /** El estadio de Órbita proporciona la máscara y el marco. */
+    void orbit(){
+        capsule=true;
+        plain(0);
+        title.setVisibility(GONE);
+        empty.setPadding(Math.round(172*s),0,Math.round(172*s),0);
+        ui.setOnLongClickListener(v->{
+            if(mode!=0)return false;
+            orbitBar(!line.compact);
+            controls(true);
+            return true;
+        });
+        orbitBar(true);
+    }
+
+    // Mantener pulsado permite recuperar los seis controles sin cambiar el reproductor.
+    private void orbitBar(boolean compact){
+        line.compact=compact;
+        for(int i=0;i<bar.getChildCount();i++)bar.getChildAt(i).setVisibility(!compact || i==2?VISIBLE:GONE);
+        LayoutParams buttons=(LayoutParams)bar.getLayoutParams();
+        buttons.width=compact?Math.round(420*s):-2;
+        buttons.bottomMargin=Math.round((mode==0?48:14)*s);
+        bar.setGravity(compact?Gravity.LEFT|Gravity.CENTER_VERTICAL:Gravity.CENTER);
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(0xc50e0a13);bg.setCornerRadius(21*s);
+        bar.setBackgroundDrawable(compact?bg:null);
+        playBtn.getBackground().setAlpha(compact?0:255);
+        bar.setLayoutParams(buttons);
+        LayoutParams seek=new LayoutParams(compact?Math.round(349*s):-1,Math.round((compact?40:30)*s),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        seek.bottomMargin=buttons.bottomMargin+(compact?0:Math.round(46*s));
+        line.setTranslationX(compact?18*s:0);
+        line.setLayoutParams(seek);
+        line.invalidate();
+    }
+
     VideoCard plain(float radius) {
         plain = true;
         videoBox.round(radius);
@@ -932,11 +966,11 @@ public class VideoCard extends FrameLayout {
     /** Muestra u oculta el título y los botones; a la vista se esconden solos a los 4 s (salvo en pausa). */
     private void controls(boolean on) {
         bar.setVisibility(on ? VISIBLE : INVISIBLE);
-        title.setVisibility(on ? VISIBLE : INVISIBLE);
+        title.setVisibility(capsule && mode==0?GONE:on ? VISIBLE : INVISIBLE);
         line.setVisibility(on && line.dur > 0 ? VISIBLE : INVISIBLE);
         h.removeCallbacks(hideControls);
         h.removeCallbacks(timeTick);
-        if (on) { h.postDelayed(hideControls, 4000); timeTick.run(); }
+        if (on) { if(!line.compact)h.postDelayed(hideControls, 4000); timeTick.run(); }
     }
 
     /** Mientras se ven los controles, la línea de tiempo se pone al día dos veces por segundo. */
@@ -959,6 +993,7 @@ public class VideoCard extends FrameLayout {
     /** Lo llama el host al cambiar de tamaño: el botón del modo activo pasa a ✕ (volver a la tarjeta). */
     void setMode(int m) {
         mode = m;
+        if(capsule)orbitBar(mode==0);
         bigIcon.inward = m == 1;
         bigIcon.invalidate();
         fullIco.set(m == 2 ? CtlIcon.CLOSE : CtlIcon.FULL);
@@ -1193,6 +1228,7 @@ public class VideoCard extends FrameLayout {
     static class Timeline extends View {
         interface L { void seek(int ms); void touching(); }
         int pos, dur;
+        boolean compact;
         private int drag = -1;
         private long seekAt;
         private final float s;
@@ -1226,15 +1262,25 @@ public class VideoCard extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             if (dur <= 0) return;
             float w = getWidth(), hh = getHeight(), lw = labelW(), cy = hh / 2f;
-            float x0 = lw, x1 = w - lw, th = 4 * s;
+            float x0 = compact?2*s:lw, x1 = w - lw, th = 4 * s;
             int p = drag >= 0 ? drag : Math.min(pos, dur);
             float x = x0 + (x1 - x0) * (p / (float) dur);
-            fill.setColor(Main.RED);
+            fill.setColor(compact?0xffff3914:Main.RED);
             RectF r = rect;
             r.set(x0, cy - th / 2, x1, cy + th / 2);
             c.drawRoundRect(r, th, th, track);
             r.right = x;
             c.drawRoundRect(r, th, th, fill);
+            if(compact){
+                if(x>x0){
+                    fill.setColor(0x42ff5818);
+                    r.set(Math.max(x0,x-9*s),cy-3*s,x+2*s,cy+3*s);
+                    c.drawRoundRect(r,3*s,3*s,fill);
+                }
+                txt.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(VideoPicker.time(dur-p),w,cy-(txt.descent()+txt.ascent())/2,txt);
+                return;
+            }
             c.drawCircle(x, cy, (drag >= 0 ? 9 : 7) * s, knob);
             float ty = cy - (txt.descent() + txt.ascent()) / 2;
             txt.setTextAlign(Paint.Align.LEFT);
@@ -1244,7 +1290,7 @@ public class VideoCard extends FrameLayout {
         }
 
         private int at(float x) {
-            float lw = labelW(), x0 = lw, x1 = getWidth() - lw;
+            float lw = labelW(), x0 = compact?2*s:lw, x1 = getWidth() - lw;
             float f = (x - x0) / Math.max(1, x1 - x0);
             return Math.round(Math.max(0, Math.min(1, f)) * dur);
         }
